@@ -132,7 +132,10 @@ export function AnimatedLogoTile({
         animatedStyle,
       ]}
     >
-      <Animated.Text style={[styles.letter, { fontSize: dimensions.font }]}>
+      <Animated.Text
+        allowFontScaling={false}
+        style={[styles.letter, { fontSize: dimensions.font }]}
+      >
         {letter}
       </Animated.Text>
     </Animated.View>

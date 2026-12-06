@@ -48,7 +48,9 @@ export function BlankTileModal({
                 ]}
                 onPress={() => onSelectLetter(letter)}
               >
-                <Text style={styles.letterText}>{letter}</Text>
+                <Text allowFontScaling={false} style={styles.letterText}>
+                  {letter}
+                </Text>
               </Pressable>
             ))}
           </View>

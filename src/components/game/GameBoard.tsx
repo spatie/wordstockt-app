@@ -1,5 +1,6 @@
 import type { ThemeColors } from '../../config/theme';
 import {
+  useAppearance,
   useThemeBlurTint,
   useThemeColors,
   useThemedStyles,
@@ -21,6 +22,7 @@ import {
 import { BlurView } from 'expo-blur';
 import { BoardCell } from './BoardCell';
 import { BoardGrid } from './BoardGrid';
+import { BoardArtwork } from '../ui/BoardArtwork';
 import { useStableCallback } from '../../hooks/useStableCallback';
 import { ScoreBubble } from './ScoreBubble';
 import { useDragDrop } from '../../context/DragDropContext';
@@ -63,10 +65,11 @@ export function GameBoard({
   onPlacedTileTap,
   potentialScore,
 }: GameBoardProps) {
+  const appearance = useAppearance();
   const blurTint = useThemeBlurTint();
   const colors = useThemeColors();
   const styles = useThemedStyles(createStyles);
-  const gridRef = useRef<View>(null);
+  const gridRef = useRef<React.ComponentRef<typeof View>>(null);
   const { setBoardLayout, isDragging } = useDragDrop();
   const pendingTiles = usePendingTiles();
   const currentGameUlid = useGameStore((state) => state.currentGameUlid);
@@ -250,6 +253,7 @@ export function GameBoard({
             <BlurView intensity={80} tint={blurTint} style={styles.boardBlur}>
               <View style={styles.board}>
                 <View ref={gridRef} style={styles.grid}>
+                  <BoardArtwork appearance={appearance} />
                   {Array.from({ length: BOARD_SIZE }, (_, y) => (
                     <View key={y} style={styles.row}>
                       {Array.from({ length: BOARD_SIZE }, (_, x) =>

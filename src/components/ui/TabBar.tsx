@@ -1,11 +1,17 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import SegmentedControl from '@react-native-segmented-control/segmented-control';
+import NativeSegmentedControl, {
+  type SegmentedControlProps,
+} from '@react-native-segmented-control/segmented-control';
 import {
   useIsLightAppearance,
   useThemeColors,
 } from '../../hooks/useThemeColors';
 import { SPACING } from '../../config/constants';
+
+// This library's declaration still extends RN's removed NativeMethods type.
+const SegmentedControl =
+  NativeSegmentedControl as unknown as React.ComponentType<SegmentedControlProps>;
 
 export interface Tab<T extends string> {
   value: T;
@@ -30,7 +36,9 @@ export function TabBar<T extends string>({
   const isLight = useIsLightAppearance();
 
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[styles.container, { backgroundColor: colors.background }, style]}
+    >
       <SegmentedControl
         values={tabs.map((tab) => tab.label)}
         selectedIndex={Math.max(

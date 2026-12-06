@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { Stack, ThemeProvider } from 'expo-router';
-import { Appearance, Platform } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '../src/api/queryClient';
@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import { useReducedMotion } from 'react-native-reanimated';
 import {
   getNavigationTheme,
   getPaperTheme,
@@ -29,13 +30,13 @@ import {
 import { useCurrentUser } from '../src/api/queries/useAuth';
 import { isGracePeriodExpired } from '../src/utils/emailVerification';
 import { initSentry } from '../src/config/sentry';
+import { useScreenOrientation } from '../src/hooks/useScreenOrientation';
 
 initSentry();
 
 // Keep the native splash up until the app is ready, then fade it out to
 // reveal the first screen that's already rendered underneath.
 SplashScreen.preventAutoHideAsync();
-SplashScreen.setOptions({ duration: 300, fade: true });
 
 // Once the app has been ready this session, never block rendering again
 // (e.g. if auth briefly reloads after logout)
@@ -43,15 +44,16 @@ let hasBeenReady = false;
 
 function RootLayoutNav() {
   const appearance = useAppearance();
+  const reducedMotion = useReducedMotion();
+  const orientation = useScreenOrientation();
   const colors = palettes[appearance];
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const user = useAuthStore((s) => s.user);
   const needsVerification = isAuthenticated && isGracePeriodExpired(user);
 
-  // The first screen is rendered by now, so the splash can fade away
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    SplashScreen.setOptions({ duration: 200, fade: !reducedMotion });
+  }, [reducedMotion]);
 
   usePushNotifications();
   useDeepLinks();
@@ -62,27 +64,44 @@ function RootLayoutNav() {
   // The guards are mutually exclusive: when auth state changes, the navigator
   // moves to the one group that is allowed and fades between them.
   return (
-    <ThemeProvider value={getNavigationTheme(appearance)}>
-      <StatusBar style={isLightAppearance(appearance) ? 'dark' : 'light'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          animation: 'fade',
-        }}
-      >
-        <Stack.Protected guard={!isAuthenticated}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Protected guard={needsVerification}>
-          <Stack.Screen name="verify-email" />
-        </Stack.Protected>
-        <Stack.Protected guard={isAuthenticated && !needsVerification}>
-          <Stack.Screen name="(main)" />
-        </Stack.Protected>
-      </Stack>
-      <LogoutOverlay />
-    </ThemeProvider>
+    <View
+      style={{ flex: 1 }}
+      onLayout={() => {
+        // Android doesn't emit transitionEnd for its initial native screen.
+        // This view only mounts after auth and preferences have hydrated.
+        if (Platform.OS === 'android') SplashScreen.hideAsync();
+      }}
+    >
+      <ThemeProvider value={getNavigationTheme(appearance)}>
+        <StatusBar style={isLightAppearance(appearance) ? 'dark' : 'light'} />
+        <Stack
+          screenListeners={{
+            // Mounting the navigator doesn't mean its native screen has appeared.
+            // Reveal that screen, not an empty navigation surface underneath it.
+            transitionEnd: ({ data }) => {
+              if (!data.closing) SplashScreen.hideAsync();
+            },
+          }}
+          screenOptions={{
+            orientation,
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.background },
+            animation: 'fade',
+          }}
+        >
+          <Stack.Protected guard={!isAuthenticated}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={needsVerification}>
+            <Stack.Screen name="verify-email" />
+          </Stack.Protected>
+          <Stack.Protected guard={isAuthenticated && !needsVerification}>
+            <Stack.Screen name="(main)" />
+          </Stack.Protected>
+        </Stack>
+        <LogoutOverlay />
+      </ThemeProvider>
+    </View>
   );
 }
 

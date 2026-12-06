@@ -274,7 +274,6 @@ function BoardCellComponent({
         <View
           style={[
             styles.cell,
-            // @ts-expect-error cursor is web-only CSS property
             { backgroundColor, cursor: 'grab' },
             monochromeBonusStyle,
           ]}
@@ -378,8 +377,8 @@ interface BonusTextProps {
 function BonusText({ squareType, isStar, cellSize }: BonusTextProps) {
   const styles = useThemedStyles(createStyles);
   const fontMultiplier = Platform.OS === 'android' ? 0.38 : 0.45;
-  const multiplierFontSize = Math.max(8, Math.round(cellSize * fontMultiplier));
-  const starFontSize = Math.max(8, Math.round(cellSize * 0.4));
+  const multiplierFontSize = cellSize * fontMultiplier;
+  const starFontSize = cellSize * 0.4;
 
   if (isStar) {
     return (
@@ -392,7 +391,10 @@ function BonusText({ squareType, isStar, cellSize }: BonusTextProps) {
   if (squareType) {
     return (
       <View style={styles.bonusTextContainer}>
-        <Text style={[styles.multiplierText, { fontSize: multiplierFontSize }]}>
+        <Text
+          allowFontScaling={false}
+          style={[styles.multiplierText, { fontSize: multiplierFontSize }]}
+        >
           {MULTIPLIER_LABELS[squareType]}
         </Text>
       </View>
@@ -553,8 +555,8 @@ function CellContent({
   // Calculate dynamic font size based on cell size
   // Android renders fonts larger, so use a smaller multiplier
   const fontMultiplier = Platform.OS === 'android' ? 0.38 : 0.45;
-  const multiplierFontSize = Math.max(8, Math.round(cellSize * fontMultiplier));
-  const starFontSize = Math.max(8, Math.round(cellSize * 0.4));
+  const multiplierFontSize = cellSize * fontMultiplier;
+  const starFontSize = cellSize * 0.4;
 
   // Always render bonus text/star underneath - tile renders on top
   // This prevents delay when tile is removed since bonus text is already mounted
@@ -569,6 +571,7 @@ function CellContent({
       {!isStar && squareType && (
         <View style={styles.bonusTextContainer}>
           <Text
+            allowFontScaling={false}
             style={[styles.multiplierText, { fontSize: multiplierFontSize }]}
           >
             {MULTIPLIER_LABELS[squareType]}

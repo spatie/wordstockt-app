@@ -51,7 +51,10 @@ export function HeaderLogo() {
         animationTrigger={logoAnimationTrigger}
         delay={50}
       />
-      <Text style={[styles.title, { color: colors.textPrimary }]}>
+      <Text
+        allowFontScaling={false}
+        style={[styles.title, { color: colors.textPrimary }]}
+      >
         WordStockt
       </Text>
     </Pressable>

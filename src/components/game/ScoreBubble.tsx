@@ -203,7 +203,9 @@ export function ScoreBubble({
         },
       ]}
     >
-      <Text style={styles.text}>{displayScore}</Text>
+      <Text allowFontScaling={false} style={styles.text}>
+        {displayScore}
+      </Text>
     </Animated.View>
   );
 }

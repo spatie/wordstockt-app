@@ -47,12 +47,7 @@ import Animated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import {
-  TILE_SIZE,
-  GAP,
-  SLOT_COUNT,
-  SPRING_CONFIG_FAST,
-} from '../config/constants';
+import { TILE_SIZE, SLOT_COUNT, SPRING_CONFIG_FAST } from '../config/constants';
 import { Tile } from '../components/game/Tile';
 import { create } from 'zustand';
 import { useGameStore, useIsSwapMode } from '../stores/gameStore';
@@ -100,6 +95,7 @@ interface RecallingTile {
   endX: number;
   endY: number;
   startScale: number; // Scale at board size (cellSize / TILE_SIZE)
+  endScale: number;
 }
 
 // ============================================================================
@@ -502,7 +498,8 @@ const RecallingTileItem = React.memo(function RecallingTileItem({
     const centerX = tile.startX + (tile.endX - tile.startX) * p;
     const centerY = tile.startY + (tile.endY - tile.startY) * p;
     // Animate scale from board size to rack size
-    const currentScale = tile.startScale + (1 - tile.startScale) * p;
+    const currentScale =
+      tile.startScale + (tile.endScale - tile.startScale) * p;
     return {
       transform: [
         { translateX: centerX - TILE_SIZE / 2 },
@@ -694,10 +691,14 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
   // Shrink a floating tile back to rack size and look while it returns, so
   // the rack tile takes over without a jump
   const animateToRackLook = useCallback(() => {
-    scale.value = withTiming(1, {
-      duration: SETTLE_DURATION,
-      easing: SETTLE_EASING,
-    });
+    const rack = rackLayoutRef.current;
+    scale.value = withTiming(
+      (rack ? Math.min(rack.width, rack.height) : TILE_SIZE) / TILE_SIZE,
+      {
+        duration: SETTLE_DURATION,
+        easing: SETTLE_EASING,
+      }
+    );
     liftProgress.value = withTiming(0, {
       duration: SETTLE_DURATION,
       easing: SETTLE_EASING,
@@ -895,7 +896,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
   const currentPositionRef = useRef({ x: 0, y: 0 });
 
   // Container offset from screen (to convert absolute coordinates to container-relative)
-  const containerRef = useRef<View>(null);
+  const containerRef = useRef<React.ComponentRef<typeof View>>(null);
   const containerOffsetRef = useRef({ x: 0, y: 0 });
   // The same offset for the UI thread (drop animations run as worklets)
   const containerOffsetX = useSharedValue(0);
@@ -918,6 +919,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
     placementSuccess?: boolean; // Set by deferred placement callback
     sessionId: number; // Session ID to detect stale callbacks
   } | null>(null);
+  const settleAnimationCompleteRef = useRef(false);
   const pendingRecallCompleteRef = useRef<(() => void) | null>(null);
 
   // Track fire-and-forget timers so they can be cancelled on unmount.
@@ -1110,14 +1112,16 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Calculate visual slot from position
-      const slotWidth = TILE_SIZE + GAP;
+      const rackHeight = rackBottomShared.value - rackTopShared.value;
+      const tileSize = Math.min(rackWidthShared.value, rackHeight);
+      const slotWidth = (rackWidthShared.value - tileSize) / (SLOT_COUNT - 1);
       const relativeX = x - rackLeftShared.value;
       const visualSlot = Math.floor(relativeX / slotWidth);
 
       // Check if within tile (with touch tolerance for gaps)
       const posInSlot = relativeX - visualSlot * slotWidth;
       if (
-        posInSlot > TILE_SIZE + TOUCH_TOLERANCE_PX ||
+        posInSlot > tileSize + TOUCH_TOLERANCE_PX ||
         visualSlot < 0 ||
         visualSlot >= SLOT_COUNT
       ) {
@@ -1125,8 +1129,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         if (
           visualSlot >= 0 &&
           visualSlot < SLOT_COUNT - 1 &&
-          posInSlot > TILE_SIZE - TOUCH_TOLERANCE_PX &&
-          posInSlot <= TILE_SIZE + GAP + TOUCH_TOLERANCE_PX
+          posInSlot > tileSize - TOUCH_TOLERANCE_PX &&
+          posInSlot <= slotWidth + TOUCH_TOLERANCE_PX
         ) {
           // Touch is in the gap, try next slot
           const nextSlot = visualSlot + 1;
@@ -1144,8 +1148,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
                   hitArea: {
                     x: rackLeftShared.value + nextSlot * slotWidth,
                     y: rackTopShared.value,
-                    width: TILE_SIZE,
-                    height: TILE_SIZE,
+                    width: tileSize,
+                    height: tileSize,
                   },
                 };
               }
@@ -1178,8 +1182,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         hitArea: {
           x: rackLeftShared.value + visualSlot * slotWidth,
           y: rackTopShared.value,
-          width: TILE_SIZE,
-          height: TILE_SIZE,
+          width: tileSize,
+          height: tileSize,
         },
       };
     },
@@ -1279,14 +1283,15 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Calculate visual slot from position
-      const slotWidth = TILE_SIZE + GAP;
+      const tileSize = Math.min(rackLayout.width, rackLayout.height);
+      const slotWidth = rackLayout.slotWidth;
       const relativeX = x - rackLayout.x;
       const visualSlot = Math.floor(relativeX / slotWidth);
 
       // Check if within tile (with touch tolerance for gaps)
       const posInSlot = relativeX - visualSlot * slotWidth;
       if (
-        posInSlot > TILE_SIZE + TOUCH_TOLERANCE_PX ||
+        posInSlot > tileSize + TOUCH_TOLERANCE_PX ||
         visualSlot < 0 ||
         visualSlot >= SLOT_COUNT
       ) {
@@ -1294,8 +1299,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         if (
           visualSlot >= 0 &&
           visualSlot < SLOT_COUNT - 1 &&
-          posInSlot > TILE_SIZE - TOUCH_TOLERANCE_PX &&
-          posInSlot <= TILE_SIZE + GAP + TOUCH_TOLERANCE_PX
+          posInSlot > tileSize - TOUCH_TOLERANCE_PX &&
+          posInSlot <= slotWidth + TOUCH_TOLERANCE_PX
         ) {
           // Touch is in the gap, try next slot
           const nextSlot = visualSlot + 1;
@@ -1317,8 +1322,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
                 hitArea: {
                   x: rackLayout.x + nextSlot * slotWidth,
                   y: rackLayout.y,
-                  width: TILE_SIZE,
-                  height: TILE_SIZE,
+                  width: tileSize,
+                  height: tileSize,
                 },
               };
             }
@@ -1347,8 +1352,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         hitArea: {
           x: rackLayout.x + visualSlot * slotWidth,
           y: rackLayout.y,
-          width: TILE_SIZE,
-          height: TILE_SIZE,
+          width: tileSize,
+          height: tileSize,
         },
       };
     },
@@ -1404,6 +1409,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
       onDragEnd?: (target: DropTarget, wasDragged: boolean) => boolean
     ) => {
       measureContainerOffset();
+      settleAnimationCompleteRef.current = false;
       isDraggingRef.current = true;
       isDraggingShared.value = true;
       currentPositionRef.current = { x, y };
@@ -1540,6 +1546,9 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         if (target?.type === 'board') {
           settlingTargetShared.value = { x: target.x, y: target.y };
         }
+        if (settleAnimationCompleteRef.current) {
+          completeSettleRef.current();
+        }
       };
 
       // A finger over the rack still targets the rack even though the lifted
@@ -1560,7 +1569,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           ),
           Math.max(
             rackLayout.y,
-            Math.min(pos.y, rackLayout.y + rackLayout.height)
+            Math.min(pos.y, rackLayout.y + rackLayout.height - 0.001)
           ),
           rackLayout
         );
@@ -1903,10 +1912,13 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         duration: SETTLE_DURATION,
         easing: SETTLE_EASING,
       });
-      scale.value = withTiming(1, {
-        duration: SETTLE_DURATION,
-        easing: SETTLE_EASING,
-      });
+      scale.value = withTiming(
+        Math.min(rackLayout.width, rackLayout.height) / TILE_SIZE,
+        {
+          duration: SETTLE_DURATION,
+          easing: SETTLE_EASING,
+        }
+      );
       // Back to the rack look, so the rack tile takes over seamlessly
       liftProgress.value = withTiming(0, {
         duration: SETTLE_DURATION,
@@ -1931,6 +1943,10 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
   // Note: UI thread work (draggingRackIndexShared) is done in worklets before this is called
   const completeSettleFromRef = useCallback(() => {
     const pending = pendingSettleRef.current;
+    // The UI animation can finish before RN processes the drop. Wait for
+    // finishDrag to publish the target before swapping the floating tile.
+    settleAnimationCompleteRef.current = true;
+    if (!pending) return;
     pendingSettleRef.current = null;
 
     // Check if a new drag started since this settle was initiated
@@ -2257,6 +2273,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           endX: endCenter.x,
           endY: endCenter.y,
           startScale,
+          endScale: Math.min(rackLayout.width, rackLayout.height) / TILE_SIZE,
         };
       });
 
@@ -2339,6 +2356,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
       // Measure where the board sits right now, so the drop animation aims
       // at the right spot even if the screen moved since the last measurement
       measureContainerOffset();
+      settleAnimationCompleteRef.current = false;
 
       // Update React state for UI re-renders
       setDragTile(tile);
@@ -2547,9 +2565,6 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
     })
     .onTouchesMove((event, stateManager) => {
       'worklet';
-      // If already activated in onTouchesDown, do nothing
-      if (activatedImmediately.value) return;
-
       // If touch started below rack (button area), fail to allow button presses
       if (touchStartedBelowRack.value) {
         stateManager.fail();
@@ -2567,7 +2582,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
         stateManager.fail();
         return;
       }
-      // Otherwise activate the pan gesture on first move
+      // Retry even for rack touches: native may still be undetermined when
+      // onTouchesDown requests activation, so that request can be ignored.
       stateManager.activate();
     })
     .onStart((event) => {
@@ -2647,8 +2663,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
 
         // Position = CENTER of tile (hitArea is top-left, add half tile size)
         // Use container-relative coords (event.x/y) with offset from touch to tile center
-        const tileCenterX = rackHit.hitArea.x + TILE_SIZE / 2;
-        const tileCenterY = rackHit.hitArea.y + TILE_SIZE / 2;
+        const tileCenterX = rackHit.hitArea.x + rackHit.hitArea.width / 2;
+        const tileCenterY = rackHit.hitArea.y + rackHit.hitArea.height / 2;
         positionX.value = event.x;
         positionY.value = event.y;
         // Start where the tile is, then glide its center under the finger
@@ -2659,7 +2675,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           duration: LIFT_DURATION,
         });
         // Lift it straight away so the pickup is visible before any movement
-        scale.value = 1;
+        scale.value = rackHit.hitArea.height / TILE_SIZE;
         scale.value = withSpring(LIFT_SCALE, LIFT_SPRING);
         liftProgress.value = 0;
         liftProgress.value = withTiming(1, { duration: LIFT_DURATION });
@@ -2874,7 +2890,8 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           screenY <= rackBottom + TOUCH_TOLERANCE_PX
         ) {
           // Calculate target slot
-          const slotWidth = TILE_SIZE + GAP;
+          const tileSize = Math.min(rackWidth, rackBottom - rackTop);
+          const slotWidth = (rackWidth - tileSize) / (SLOT_COUNT - 1);
           const relativeX = screenX - rackLeft;
           const targetSlot = Math.max(
             0,
@@ -2885,10 +2902,9 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           const targetCenterX =
             rackLeft +
             targetSlot * slotWidth +
-            TILE_SIZE / 2 -
+            tileSize / 2 -
             containerOffsetX.value;
-          const targetCenterY =
-            rackTop + (rackBottom - rackTop) / 2 - containerOffsetY.value;
+          const targetCenterY = rackTop + tileSize / 2 - containerOffsetY.value;
 
           // Mark that animation started in worklet (JS side should skip animation)
           animationStartedInWorklet.value = true;
@@ -2900,7 +2916,7 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           }
 
           // Start animation immediately (no bridge delay!)
-          scale.value = withSpring(1, SPRING_CONFIG_FAST);
+          scale.value = withSpring(tileSize / TILE_SIZE, SPRING_CONFIG_FAST);
           liftProgress.value = withTiming(0, {
             duration: SETTLE_DURATION,
             easing: SETTLE_EASING,
@@ -2938,18 +2954,18 @@ export function DragDropProvider({ children }: { children: React.ReactNode }) {
           screenY >= rackTop - TOUCH_TOLERANCE_PX &&
           screenY <= rackBottom + TOUCH_TOLERANCE_PX
         ) {
-          const slotWidth = TILE_SIZE + GAP;
+          const tileSize = Math.min(rackWidth, rackBottom - rackTop);
+          const slotWidth = (rackWidth - tileSize) / (SLOT_COUNT - 1);
           const targetCenterX =
             rackLeft +
             visualSlot * slotWidth +
-            TILE_SIZE / 2 -
+            tileSize / 2 -
             containerOffsetX.value;
-          const targetCenterY =
-            rackTop + (rackBottom - rackTop) / 2 - containerOffsetY.value;
+          const targetCenterY = rackTop + tileSize / 2 - containerOffsetY.value;
 
           animationStartedInWorklet.value = true;
           const timing = { duration: SETTLE_DURATION, easing: SETTLE_EASING };
-          scale.value = withTiming(1, timing);
+          scale.value = withTiming(tileSize / TILE_SIZE, timing);
           liftProgress.value = withTiming(0, timing);
           positionX.value = withTiming(targetCenterX, timing);
           positionY.value = withTiming(targetCenterY, timing, (finished) => {

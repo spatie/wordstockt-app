@@ -201,10 +201,7 @@ export function WinCelebration({
       navigationBarTranslucent
       testID="win-celebration"
     >
-      <StatusBar
-        barStyle={isLight ? 'dark-content' : 'light-content'}
-        backgroundColor={colors.background}
-      />
+      <StatusBar barStyle={isLight ? 'dark-content' : 'light-content'} />
       <Animated.View
         style={[
           styles.screen,

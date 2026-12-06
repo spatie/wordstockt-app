@@ -1,7 +1,7 @@
 import type { ThemeColors } from '../../config/theme';
 import { useThemedStyles } from '../../hooks/useThemeColors';
 import React, { useEffect, useRef, memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated, {
   useSharedValue,
@@ -91,6 +91,7 @@ const AnimatedDigit = memo(function AnimatedDigit({
 
 export function AnimatedTilesCount({ count }: AnimatedTilesCountProps) {
   const styles = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
   const scale = useSharedValue(1);
   const prevCount = useRef(count);
   const isFirstRender = useRef(true);
@@ -135,6 +136,14 @@ export function AnimatedTilesCount({ count }: AnimatedTilesCountProps) {
     transform: [{ scale: scale.value }],
   }));
 
+  if (fontScale > 1.5) {
+    return (
+      <Text maxFontSizeMultiplier={2} style={styles.value}>
+        {count}
+      </Text>
+    );
+  }
+
   return (
     <Animated.View style={[styles.container, containerStyle]}>
       {digits.map((digit, index) => (
@@ -154,6 +163,12 @@ export function AnimatedTilesCount({ count }: AnimatedTilesCountProps) {
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    value: {
+      fontWeight: 'bold',
+      color: colors.onPrimary,
+      fontSize: 14,
+      fontVariant: ['tabular-nums'],
+    },
     container: {
       flexDirection: 'row',
       alignItems: 'center',

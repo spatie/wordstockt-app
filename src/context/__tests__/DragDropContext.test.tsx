@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DragDropProvider, useDragDrop } from '../DragDropContext';
 import type { BoardLayout } from '../../utils/dragMath';
 
@@ -27,9 +28,11 @@ describe('DragDropProvider board layout', () => {
     }
 
     await render(
-      <DragDropProvider>
-        <Consumer />
-      </DragDropProvider>
+      <GestureHandlerRootView>
+        <DragDropProvider>
+          <Consumer />
+        </DragDropProvider>
+      </GestureHandlerRootView>
     );
 
     expect(dragDrop!.boardLayout).toBeNull();

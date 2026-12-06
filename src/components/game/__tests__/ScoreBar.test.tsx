@@ -1,21 +1,15 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { Alert, Dimensions } from 'react-native';
 import { ScoreBar } from '../ScoreBar';
 import type { Game, Player } from '../../../types';
 
 // Mock react-native-paper
 jest.mock('react-native-paper', () => ({
-  Text: ({
-    children,
-    style,
-  }: {
-    children: React.ReactNode;
-    style?: object;
-  }) => {
+  Text: (props: React.ComponentProps<typeof import('react-native').Text>) => {
     const { Text } = require('react-native');
-    return <Text style={style}>{children}</Text>;
+    return <Text {...props} />;
   },
   MD3DarkTheme: {
     colors: {
@@ -103,6 +97,29 @@ beforeEach(() => {
 });
 
 describe('ScoreBar', () => {
+  it('shows complete scalable scores instead of clipped digit strips at accessibility sizes', async () => {
+    const window = Dimensions.get('window');
+    Dimensions.set({ window: { ...window, fontScale: 3.571 } });
+    try {
+      const game = createMockGame({
+        players: [
+          makePlayer({ score: 156 }),
+          makePlayer({ ulid: 'opponent', score: 142 }),
+        ],
+        tilesRemaining: 12,
+      });
+      await render(<ScoreBar game={game} currentUserUlid="player-ulid" />);
+      expect(screen.getByText('156')).toBeTruthy();
+      expect(screen.getByText('142')).toBeTruthy();
+      expect(screen.getByText('12')).toBeTruthy();
+      for (const text of ['156', '142', '12', 'You', 'in bag']) {
+        expect(screen.getByText(text).props.maxFontSizeMultiplier).toBe(2);
+      }
+    } finally {
+      await act(() => Dimensions.set({ window }));
+    }
+  });
+
   it('renders a chip for each player with "You" for self', async () => {
     const game = createMockGame();
     await render(

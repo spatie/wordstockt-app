@@ -19,6 +19,7 @@ import {
   Alert,
   type StyleProp,
   type ViewStyle,
+  useWindowDimensions,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import ReAnimated, {
@@ -34,7 +35,7 @@ import ReAnimated, {
 import { Text } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { DIMENSIONS, LAYOUT } from '../../config/constants';
+import { DIMENSIONS } from '../../config/constants';
 import { ROUTES } from '../../config/routes';
 import { useAuthStore } from '../../stores/authStore';
 import { Avatar } from '../ui/Avatar';
@@ -83,6 +84,8 @@ function formatLastMove(
 }
 
 interface ScoreBarProps {
+  compact?: boolean;
+  narrow?: boolean;
   game: Game;
   currentUserUlid: string | undefined;
   onInvite?: () => void;
@@ -134,7 +137,9 @@ function TilesBadge({
         ]}
       >
         <AnimatedTilesCount count={count} />
-        <Text style={styles.tilesLabel}>in bag</Text>
+        <Text maxFontSizeMultiplier={2} style={styles.tilesLabel}>
+          in bag
+        </Text>
       </ReAnimated.View>
     </Pressable>
   );
@@ -369,6 +374,8 @@ function PlayerChip({
 }) {
   const styles = useThemedStyles(createStyles);
   const hasLeft = player.hasLeft === true;
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.5;
   const isActive = !hasLeft && player.isCurrentTurn;
   const gotEmptyRackBonus = player.receivedEmptyRackBonus === true;
 
@@ -380,11 +387,23 @@ function PlayerChip({
       avatarColor={player.avatarColor}
       style={gridItem ? styles.gridSection : undefined}
     >
-      <View style={[styles.chip, hasLeft && styles.chipLeft]}>
+      <View
+        style={[
+          styles.chip,
+          largeText && styles.chipLargeText,
+          hasLeft && styles.chipLeft,
+        ]}
+      >
         <PlayerAvatar player={player} dimmed={hasLeft} />
-        <View style={styles.playerInfo}>
+        <View
+          style={[styles.playerInfo, largeText && styles.playerInfoLargeText]}
+        >
           <View style={styles.nameRow}>
-            <Text style={styles.playerName} numberOfLines={1}>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={styles.playerName}
+              numberOfLines={1}
+            >
               {isSelf ? 'You' : player.username}
             </Text>
             {isGameFinished && !hasLeft && <ResultBadge won={isWinner} />}
@@ -507,6 +526,7 @@ const ANIMATION_DURATION = 150;
 
 interface FooterHistoryProps {
   gameUlid: string;
+  narrow: boolean;
   lastMoveText: string | null;
   showBonus: boolean;
   bonus: number;
@@ -514,18 +534,22 @@ interface FooterHistoryProps {
 
 function FooterHistory({
   gameUlid,
+  narrow,
   lastMoveText,
   showBonus,
   bonus,
 }: FooterHistoryProps) {
   const colors = useThemeColors();
   const styles = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.5;
   const router = useRouter();
   const isFirstRender = useRef(true);
   const opacity = useSharedValue(1);
   const bonusOpacity = useSharedValue(showBonus ? 1 : 0);
   const [displayedText, setDisplayedText] = useState(lastMoveText);
   const [displayedBonus, setDisplayedBonus] = useState({ showBonus, bonus });
+  const stacked = largeText || (narrow && displayedBonus.showBonus);
 
   useEffect(() => {
     // Skip animation on first render - show immediately
@@ -576,17 +600,39 @@ function FooterHistory({
 
   return (
     <Pressable
-      style={({ pressed }) => [styles.footer, pressed && styles.footerPressed]}
+      style={({ pressed }) => [
+        styles.footer,
+        stacked && styles.footerLargeText,
+        pressed && styles.footerPressed,
+      ]}
       onPress={handlePress}
     >
-      <ReAnimated.View style={[styles.footerContent, animatedStyle]}>
-        <Text style={styles.lastMoveText} numberOfLines={1}>
+      <ReAnimated.View
+        style={[
+          styles.footerContent,
+          stacked && styles.footerContentLargeText,
+          animatedStyle,
+        ]}
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={styles.lastMoveText}
+          numberOfLines={narrow ? undefined : 1}
+        >
           {displayedText}
         </Text>
       </ReAnimated.View>
       <View style={styles.footerRight}>
         {displayedBonus.showBonus && (
-          <ReAnimated.Text style={[styles.bonusText, bonusAnimatedStyle]}>
+          <ReAnimated.Text
+            maxFontSizeMultiplier={2}
+            numberOfLines={1}
+            style={[
+              styles.bonusText,
+              largeText && styles.bonusTextLargeText,
+              bonusAnimatedStyle,
+            ]}
+          >
             {`inc. +${displayedBonus.bonus} length bonus`}
           </ReAnimated.Text>
         )}
@@ -601,6 +647,8 @@ function FooterHistory({
 }
 
 export function ScoreBar({
+  compact = false,
+  narrow = false,
   game,
   currentUserUlid,
   onInvite,
@@ -696,11 +744,15 @@ export function ScoreBar({
   const showBonus = bonus > 0 && !isGameFinished;
 
   return (
-    <View style={styles.containerWrapper}>
+    <View style={[styles.containerWrapper, compact && styles.compactWrapper]}>
       <BlurView intensity={40} tint={blurTint} style={styles.container}>
         {/* Equal-chip row keyed to the original roster size */}
         <View
-          style={[styles.mainContent, isMultiplayer && styles.mainContentGrid]}
+          style={[
+            styles.mainContent,
+            isMultiplayer && styles.mainContentGrid,
+            compact && styles.compactContent,
+          ]}
           key={`roster-${game.maxPlayers}`}
         >
           {displayPlayers.map((player, index) => (
@@ -787,6 +839,7 @@ export function ScoreBar({
         {/* Footer - tappable to navigate to move history */}
         <FooterHistory
           gameUlid={game.ulid}
+          narrow={narrow}
           lastMoveText={lastMoveText}
           showBonus={showBonus}
           bonus={bonus}
@@ -811,12 +864,18 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: 8,
       borderRadius: 16,
       overflow: 'hidden',
-      maxWidth: LAYOUT.gameControlsMaxWidth,
       width: '100%',
       alignSelf: 'center',
     },
     container: {
       backgroundColor: colors.backgroundLight,
+    },
+    compactWrapper: {
+      marginTop: 4,
+      marginBottom: 4,
+    },
+    compactContent: {
+      padding: 4,
     },
     mainContent: {
       flexDirection: 'row',
@@ -868,12 +927,20 @@ const createStyles = (colors: ThemeColors) =>
       gap: 8,
       minWidth: 0,
     },
+    chipLargeText: {
+      flexDirection: 'column',
+      alignItems: 'flex-start',
+    },
     chipLeft: {
       opacity: 0.55,
     },
     playerInfo: {
       flex: 1,
       minWidth: 0,
+    },
+    playerInfoLargeText: {
+      flex: 0,
+      width: '100%',
     },
     avatarWrapper: {
       width: AVATAR_CONTAINER_SIZE,
@@ -1052,6 +1119,11 @@ const createStyles = (colors: ThemeColors) =>
     footerPressed: {
       backgroundColor: colors.scoreFooterPressed,
     },
+    footerLargeText: {
+      flexDirection: 'column',
+      alignItems: 'stretch',
+      gap: 4,
+    },
     footerContent: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1061,6 +1133,12 @@ const createStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
+    },
+    footerContentLargeText: {
+      flex: 0,
+    },
+    bonusTextLargeText: {
+      flex: 1,
     },
     lastMoveText: {
       color: colors.textSecondary,

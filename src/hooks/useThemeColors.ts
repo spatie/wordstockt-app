@@ -1,5 +1,10 @@
 import { useMemo } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import {
+  useColorScheme,
+  type ViewStyle,
+  type TextStyle,
+  type ImageStyle,
+} from 'react-native';
 import {
   getMultiplierColors,
   isLightAppearance,
@@ -16,10 +21,9 @@ const stylesheetCache = new WeakMap<
   WeakMap<ThemeColors, object>
 >();
 
-function getThemedStyles<T extends StyleSheet.NamedStyles<T>>(
-  factory: (colors: ThemeColors) => T,
-  colors: ThemeColors
-): T {
+function getThemedStyles<
+  T extends Record<string, ViewStyle | TextStyle | ImageStyle>,
+>(factory: (colors: ThemeColors) => T, colors: ThemeColors): T {
   let byPalette = stylesheetCache.get(factory);
 
   if (!byPalette) {
@@ -66,9 +70,9 @@ export function useThemeBlurTint(): 'light' | 'dark' {
   return useIsLightAppearance() ? 'light' : 'dark';
 }
 
-export function useThemedStyles<T extends StyleSheet.NamedStyles<T>>(
-  factory: (colors: ThemeColors) => T
-): T {
+export function useThemedStyles<
+  T extends Record<string, ViewStyle | TextStyle | ImageStyle>,
+>(factory: (colors: ThemeColors) => T): T {
   const colors = useThemeColors();
 
   return useMemo(() => getThemedStyles(factory, colors), [colors, factory]);

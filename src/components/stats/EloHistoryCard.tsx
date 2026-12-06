@@ -1,11 +1,9 @@
 import type { ThemeColors } from '../../config/theme';
 import { useThemeColors, useThemedStyles } from '../../hooks/useThemeColors';
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
 import type { EloHistoryEntry } from '../../types';
-
-const screenWidth = Dimensions.get('window').width;
 
 interface EloHistoryCardProps {
   eloHistory: EloHistoryEntry[];
@@ -19,6 +17,7 @@ export function EloHistoryCard({
   const colors = useThemeColors();
   const styles = useThemedStyles(createStyles);
   const [showAll, setShowAll] = useState(false);
+  const [chartWidth, setChartWidth] = useState(0);
 
   const { chartData, minElo, maxElo } = useMemo(() => {
     const dataToShow = showAll ? eloHistory : eloHistory.slice(0, 30);
@@ -87,51 +86,57 @@ export function EloHistoryCard({
         </View>
       </View>
 
-      <View style={styles.chartContainer}>
-        <LineChart
-          data={chartData}
-          width={screenWidth - 80}
-          height={180}
-          color={colors.primary}
-          dataPointsColor={colors.primary}
-          startFillColor={colors.primary}
-          endFillColor={colors.background}
-          areaChart
-          curved
-          thickness={2}
-          startOpacity={0.3}
-          endOpacity={0.05}
-          yAxisOffset={minElo}
-          maxValue={maxElo - minElo}
-          noOfSections={4}
-          yAxisTextStyle={styles.axisText}
-          xAxisLabelTextStyle={styles.axisText}
-          hideRules
-          yAxisColor={colors.border}
-          xAxisColor={colors.border}
-          pointerConfig={{
-            pointerStripColor: colors.primary,
-            pointerStripWidth: 2,
-            pointerColor: colors.primary,
-            radius: 6,
-            pointerLabelWidth: 80,
-            pointerLabelHeight: 40,
-            pointerLabelComponent: (items: { value: number }[]) => {
-              const item = items[0];
-              if (!item) return null;
-              return (
-                <View style={styles.pointerLabel}>
-                  <Text style={styles.pointerText}>
-                    {Math.round(item.value + minElo)}
-                  </Text>
-                </View>
-              );
-            },
-          }}
-          formatYLabel={(value) =>
-            Math.round(Number(value) + minElo).toString()
-          }
-        />
+      <View
+        style={styles.chartContainer}
+        onLayout={({ nativeEvent }) => setChartWidth(nativeEvent.layout.width)}
+      >
+        {chartWidth > 0 && (
+          <LineChart
+            data={chartData}
+            width={Math.max(0, chartWidth - 35)}
+            yAxisLabelWidth={35}
+            height={180}
+            color={colors.primary}
+            dataPointsColor={colors.primary}
+            startFillColor={colors.primary}
+            endFillColor={colors.background}
+            areaChart
+            curved
+            thickness={2}
+            startOpacity={0.3}
+            endOpacity={0.05}
+            yAxisOffset={minElo}
+            maxValue={maxElo - minElo}
+            noOfSections={4}
+            yAxisTextStyle={styles.axisText}
+            xAxisLabelTextStyle={styles.axisText}
+            hideRules
+            yAxisColor={colors.border}
+            xAxisColor={colors.border}
+            pointerConfig={{
+              pointerStripColor: colors.primary,
+              pointerStripWidth: 2,
+              pointerColor: colors.primary,
+              radius: 6,
+              pointerLabelWidth: 80,
+              pointerLabelHeight: 40,
+              pointerLabelComponent: (items: { value: number }[]) => {
+                const item = items[0];
+                if (!item) return null;
+                return (
+                  <View style={styles.pointerLabel}>
+                    <Text style={styles.pointerText}>
+                      {Math.round(item.value + minElo)}
+                    </Text>
+                  </View>
+                );
+              },
+            }}
+            formatYLabel={(value) =>
+              Math.round(Number(value) + minElo).toString()
+            }
+          />
+        )}
       </View>
     </View>
   );

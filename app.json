@@ -2,8 +2,8 @@
   "expo": {
     "name": "WordStockt",
     "slug": "wordstockt",
-    "version": "1.13.0",
-    "orientation": "portrait",
+    "version": "1.14.7",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0D1B2A",
@@ -18,7 +18,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.wordstockt.app",
       "backgroundColor": "#0D1B2A",
-      "buildNumber": "89",
+      "buildNumber": "97",
       "associatedDomains": [
         "webcredentials:wordstockt.com",
         "applinks:wordstockt.com"
@@ -38,7 +38,7 @@
       }
     },
     "android": {
-      "versionCode": 75,
+      "versionCode": 76,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1B2838"
@@ -66,7 +66,6 @@
       "bundler": "metro"
     },
     "plugins": [
-      "./plugins/withSceneDelegate",
       "expo-router",
       "expo-updates",
       [
@@ -94,12 +93,19 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/logo-source.png",
+          "imageWidth": 140,
           "resizeMode": "contain",
           "backgroundColor": "#0D1B2A"
         }
       ],
       "expo-status-bar",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       "expo-font"
     ],
     "experiments": {

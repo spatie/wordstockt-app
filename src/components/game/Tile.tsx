@@ -260,6 +260,10 @@ export function Tile({
   if (!letter) return null;
 
   const displayLetter = letter === '*' ? '' : letter;
+  const accessibilityLabel =
+    letter === '*'
+      ? 'Blank tile'
+      : `${isBlank ? 'Blank tile, ' : ''}${displayLetter}, ${points} ${points === 1 ? 'point' : 'points'}`;
   const showAnimatedBorder = isBlank && isPending;
 
   const tileStyles = [
@@ -273,6 +277,8 @@ export function Tile({
   const content = letter !== '*' && (
     <>
       <Animated.Text
+        allowFontScaling={false}
+        accessible={false}
         style={[
           styles.letter,
           animatedTextStyle,
@@ -283,6 +289,8 @@ export function Tile({
         {displayLetter}
       </Animated.Text>
       <Animated.Text
+        allowFontScaling={false}
+        accessible={false}
         style={[
           styles.points,
           points >= 10 && styles.pointsDouble,
@@ -315,6 +323,7 @@ export function Tile({
   if (onPress) {
     return (
       <Pressable
+        accessibilityLabel={accessibilityLabel}
         onPress={onPress}
         disabled={disabled}
         style={({ pressed }) => [
@@ -328,7 +337,11 @@ export function Tile({
   }
 
   return (
-    <Animated.View style={[getAnimatedStyles(), styles.container]}>
+    <Animated.View
+      accessible
+      accessibilityLabel={accessibilityLabel}
+      style={[getAnimatedStyles(), styles.container]}
+    >
       {content}
     </Animated.View>
   );

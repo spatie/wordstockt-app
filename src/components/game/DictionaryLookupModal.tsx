@@ -155,7 +155,7 @@ export function DictionaryLookupModal({
   const styles = useThemedStyles(createStyles);
   const [searchText, setSearchText] = useState('');
   const [requested, setRequested] = useState<Set<string>>(new Set());
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const lookup = useDictionaryLookup();
   const requestWord = useRequestWord();

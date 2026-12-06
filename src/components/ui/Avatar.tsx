@@ -91,7 +91,10 @@ export function Avatar({
         />
       ) : (
         <View style={[styles.initialsContainer, sizeStyles.initialsContainer]}>
-          <Text style={[styles.initials, sizeStyles.initialsText]}>
+          <Text
+            allowFontScaling={false}
+            style={[styles.initials, sizeStyles.initialsText]}
+          >
             {initials}
           </Text>
         </View>

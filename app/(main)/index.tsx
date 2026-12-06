@@ -618,6 +618,7 @@ const createStyles = (colors: ThemeColors) =>
     },
     listContent: {
       flexGrow: 1,
+      paddingBottom: 60 + SPACING.xl,
     },
     content: {
       padding: SPACING.lg,

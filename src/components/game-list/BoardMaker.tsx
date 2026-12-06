@@ -5,13 +5,7 @@ import {
   useThemedStyles,
 } from '../../hooks/useThemeColors';
 import React, { useMemo, useRef, useCallback, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  useWindowDimensions,
-  Animated,
-} from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Switch } from 'react-native-paper';
 import { BoardMakerCell } from './BoardMakerCell';
 import { Button } from '../ui/Button';
@@ -42,7 +36,7 @@ export function BoardMaker({
   const colors = useThemeColors();
   const multiplierColors = useMultiplierColors();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
+  const [containerWidth, setContainerWidth] = useState(0);
   const [template, setTemplate] = useState(() =>
     initialTemplate
       ? copyBoardTemplate(initialTemplate)
@@ -60,9 +54,12 @@ export function BoardMaker({
     setTemplate((current) => cycleBoardCell(current, x, y, symmetryEnabled));
   };
 
-  const boardSize = Math.min(windowWidth - SPACING.lg * 2, 400);
+  const boardSize = Math.min(containerWidth, 400);
   const cellGap = 2;
-  const cellSize = (boardSize - cellGap * (BOARD_SIZE - 1)) / BOARD_SIZE;
+  const cellSize = Math.max(
+    0,
+    (boardSize - 8 - cellGap * (BOARD_SIZE - 1)) / BOARD_SIZE
+  );
 
   const animateAction = useCallback(
     (nextTemplate: SquareType[][]) => {
@@ -118,7 +115,12 @@ export function BoardMaker({
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={({ nativeEvent }) =>
+        setContainerWidth(nativeEvent.layout.width)
+      }
+    >
       <Text style={styles.title}>Design Your Board</Text>
 
       <View style={styles.countsRow}>

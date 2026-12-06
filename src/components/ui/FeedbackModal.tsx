@@ -7,7 +7,7 @@ import { Button } from './Button';
 import { FadeSlideIn } from './FadeSlideIn';
 import { SPACING } from '../../config/constants';
 
-export type FeedbackType = 'error' | 'warning' | 'success' | 'lost';
+export type FeedbackType = 'error' | 'warning' | 'success';
 
 const typeConfig: Record<
   FeedbackType,
@@ -30,12 +30,6 @@ const typeConfig: Record<
     color: '#27AE60',
     defaultTitle: 'Success',
     defaultButton: 'Awesome!',
-  },
-  lost: {
-    icon: '',
-    color: '#5D6D7E',
-    defaultTitle: 'Game Over',
-    defaultButton: 'OK',
   },
 };
 
@@ -67,8 +61,6 @@ export function FeedbackModal({
   const displayMessage = message || lastMessageRef.current;
 
   const config = typeConfig[type];
-  const showIcon = type !== 'lost';
-  const baseDelay = showIcon ? 0 : -80;
 
   return (
     <BaseModal
@@ -79,22 +71,18 @@ export function FeedbackModal({
       contentStyle={styles.modal}
     >
       <View style={styles.content}>
-        {showIcon && (
-          <FadeSlideIn delay={baseDelay} visible={visible}>
-            <View
-              style={[styles.iconCircle, { backgroundColor: config.color }]}
-            >
-              <Text style={styles.iconText}>{config.icon}</Text>
-            </View>
-          </FadeSlideIn>
-        )}
-        <FadeSlideIn delay={baseDelay + 80} visible={visible}>
+        <FadeSlideIn delay={0} visible={visible}>
+          <View style={[styles.iconCircle, { backgroundColor: config.color }]}>
+            <Text style={styles.iconText}>{config.icon}</Text>
+          </View>
+        </FadeSlideIn>
+        <FadeSlideIn delay={80} visible={visible}>
           <Text style={styles.title}>{title ?? config.defaultTitle}</Text>
         </FadeSlideIn>
-        <FadeSlideIn delay={baseDelay + 160} visible={visible}>
+        <FadeSlideIn delay={160} visible={visible}>
           <Text style={styles.message}>{displayMessage}</Text>
         </FadeSlideIn>
-        <FadeSlideIn delay={baseDelay + 240} visible={visible} fullWidth>
+        <FadeSlideIn delay={240} visible={visible} fullWidth>
           <Button
             label={buttonText ?? config.defaultButton}
             onPress={onDismiss}

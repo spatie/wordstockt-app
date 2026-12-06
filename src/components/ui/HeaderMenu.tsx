@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Platform } from 'react-native';
 import { MenuView, MenuAction } from '@react-native-menu/menu';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter, Href } from 'expo-router';
+import { Stack, useRouter, Href } from 'expo-router';
 import { useLogout } from '../../api/queries/useAuth';
 import { useAuthStore } from '../../stores/authStore';
 import { showConfirm } from '../../utils/alerts';
@@ -104,6 +104,41 @@ export function HeaderMenu() {
       ...(isIOS && { image: 'rectangle.portrait.and.arrow.right' }),
     },
   ];
+
+  if (isIOS) {
+    const renderAction = (action: MenuAction): React.ReactNode => {
+      if (action.subactions) {
+        return (
+          <Stack.Toolbar.Menu key={action.id} inline title={action.title}>
+            {action.subactions.map(renderAction)}
+          </Stack.Toolbar.Menu>
+        );
+      }
+
+      return (
+        <Stack.Toolbar.MenuAction
+          key={action.id}
+          icon={
+            action.image as React.ComponentProps<
+              typeof Stack.Toolbar.MenuAction
+            >['icon']
+          }
+          destructive={action.attributes?.destructive}
+          onPress={() => action.id && handleMenuAction(action.id)}
+        >
+          {action.title}
+        </Stack.Toolbar.MenuAction>
+      );
+    };
+
+    return (
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Menu icon="line.3.horizontal" accessibilityLabel="Menu">
+          {actions.map(renderAction)}
+        </Stack.Toolbar.Menu>
+      </Stack.Toolbar>
+    );
+  }
 
   return (
     <MenuView

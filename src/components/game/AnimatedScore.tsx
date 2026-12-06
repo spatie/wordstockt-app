@@ -1,7 +1,7 @@
 import type { ThemeColors } from '../../config/theme';
 import { useThemedStyles } from '../../hooks/useThemeColors';
 import React, { useEffect, useRef, memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated, {
   useSharedValue,
@@ -108,6 +108,7 @@ export function AnimatedScore({
   style,
 }: AnimatedScoreProps) {
   const styles = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
   const scale = useSharedValue(1);
   const prevScore = useRef(score);
   const isFirstRender = useRef(true);
@@ -152,6 +153,17 @@ export function AnimatedScore({
     transform: [{ scale: scale.value }],
   }));
 
+  if (fontScale > 1.5) {
+    return (
+      <Text
+        maxFontSizeMultiplier={2}
+        style={[styles.value, { fontSize }, style]}
+      >
+        {score}
+      </Text>
+    );
+  }
+
   return (
     <Animated.View style={[styles.container, style, containerStyle]}>
       {digits.map((digit, index) => (
@@ -173,6 +185,11 @@ export function AnimatedScore({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
+    value: {
+      fontWeight: 'bold',
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
     container: {
       flexDirection: 'row',
       alignItems: 'center',

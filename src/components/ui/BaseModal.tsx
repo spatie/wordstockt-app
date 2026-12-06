@@ -4,17 +4,26 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
-  View,
   Pressable,
   StyleSheet,
   Platform,
   Animated,
+  ScrollView,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import {
+  ReservedRegionsProvider,
+  useReservedRegions,
+} from 'react-native-reserved-regions';
 import { shadows } from '../../config/theme';
 import { RADIUS, SPACING } from '../../config/constants';
+import { getAvailableRegion } from '../../utils/availableRegion';
 
 type OverlayOpacity = 0.5 | 0.7;
 
@@ -29,6 +38,63 @@ interface BaseModalProps {
   contentStyle?: StyleProp<ViewStyle>;
   centered?: boolean;
   testID?: string;
+  reduceMotion?: boolean;
+  onShow?: () => void;
+}
+
+function ModalContentRegion({
+  children,
+  size,
+  centered,
+  onClose,
+}: {
+  children: React.ReactNode;
+  size: { width: number; height: number };
+  centered: boolean;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const regions = useReservedRegions();
+  const frame = getAvailableRegion(
+    {
+      x: insets.left,
+      y: insets.top,
+      width: Math.max(0, size.width - insets.left - insets.right),
+      height: Math.max(0, size.height - insets.top - insets.bottom),
+    },
+    regions
+  );
+
+  return (
+    <ScrollView
+      style={
+        size.width > 0
+          ? {
+              position: 'absolute',
+              left: frame.x,
+              top: frame.y,
+              width: frame.width,
+              height: frame.height,
+            }
+          : { flex: 1 }
+      }
+      contentContainerStyle={{
+        flexGrow: 1,
+        alignItems: 'center',
+        justifyContent: centered ? 'center' : 'flex-start',
+        padding: SPACING.xxl,
+      }}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel="Dismiss dialog"
+      />
+      {children}
+    </ScrollView>
+  );
 }
 
 /**
@@ -51,9 +117,12 @@ export function BaseModal({
   contentStyle,
   centered = true,
   testID,
+  reduceMotion = false,
+  onShow,
 }: BaseModalProps) {
   const styles = useThemedStyles(createStyles);
   const [modalVisible, setModalVisible] = useState(visible);
+  const [modalSize, setModalSize] = useState({ width: 0, height: 0 });
   const scaleAnim = useRef(new Animated.Value(0)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const blurAnim = useRef(new Animated.Value(0)).current;
@@ -66,6 +135,16 @@ export function BaseModal({
   onClosedRef.current = onClosed;
 
   useEffect(() => {
+    if (reduceMotion) {
+      const wasShown = isShownRef.current;
+      isShownRef.current = visible;
+      scaleAnim.setValue(1);
+      opacityAnim.setValue(visible ? 1 : 0);
+      setModalVisible(visible);
+      if (wasShown && !visible && Platform.OS !== 'ios')
+        onClosedRef.current?.();
+      return;
+    }
     if (visible) {
       isShownRef.current = true;
 
@@ -109,10 +188,10 @@ export function BaseModal({
         }),
       ]).start(() => {
         setModalVisible(false);
-        onClosedRef.current?.();
+        if (Platform.OS !== 'ios') onClosedRef.current?.();
       });
     }
-  }, [visible, backdropBlur, blurAnim, scaleAnim, opacityAnim]);
+  }, [visible, backdropBlur, blurAnim, scaleAnim, opacityAnim, reduceMotion]);
 
   // iOS: lighter bg when blur is enabled since BlurView provides real blur
   // Android: use full opacity since BlurView doesn't support blur
@@ -134,19 +213,23 @@ export function BaseModal({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       pointerEvents="box-none"
     >
-      <View
-        style={[
-          styles.overlay,
-          { justifyContent: centered ? 'center' : 'flex-start' },
-        ]}
+      <ReservedRegionsProvider
+        style={{ flex: 1 }}
         pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setModalSize(nativeEvent.layout)}
       >
-        <Animated.View
-          style={[styles.content, contentStyle, animatedContentStyle]}
+        <ModalContentRegion
+          size={modalSize}
+          centered={centered}
+          onClose={onClose}
         >
-          {children}
-        </Animated.View>
-      </View>
+          <Animated.View
+            style={[styles.content, contentStyle, animatedContentStyle]}
+          >
+            {children}
+          </Animated.View>
+        </ModalContentRegion>
+      </ReservedRegionsProvider>
     </KeyboardAvoidingView>
   );
 
@@ -171,6 +254,8 @@ export function BaseModal({
       transparent
       animationType="none"
       onRequestClose={onClose}
+      onShow={onShow}
+      onDismiss={() => onClosedRef.current?.()}
       testID={testID}
     >
       <Animated.View style={{ flex: 1, opacity: opacityAnim }}>
@@ -185,7 +270,9 @@ export function BaseModal({
           <Pressable style={backdropStyle} onPress={onClose} />
         )}
         {/* Content - positioned above backdrop */}
-        {modalContent}
+        <SafeAreaProvider pointerEvents="box-none">
+          {modalContent}
+        </SafeAreaProvider>
       </Animated.View>
     </Modal>
   );
@@ -195,11 +282,6 @@ const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     keyboardAvoider: {
       flex: 1,
-    },
-    overlay: {
-      flex: 1,
-      alignItems: 'center',
-      padding: SPACING.xxl,
     },
     content: {
       backgroundColor: colors.backgroundLight,

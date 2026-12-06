@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { appearances, getMultiplierColors, palettes } from '../../config/theme';
 import { useThemeColors } from '../../hooks/useThemeColors';
+import { BoardArtwork } from '../ui/BoardArtwork';
+import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
 import {
   APPEARANCE_NAMES,
   useAppearanceStore,
@@ -76,68 +78,106 @@ export function ThemePicker({ showHeading = true }: { showHeading?: boolean }) {
               style={{ width: '33.333%', paddingHorizontal: 5, gap: 7 }}
             >
               <View
+                pointerEvents="none"
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
                 style={{
-                  height: 68,
+                  height: 84,
                   borderRadius: 12,
+                  overflow: 'hidden',
                   backgroundColor: preview.boardBackground,
                   borderWidth: selected ? 3 : 1,
                   borderColor: selected ? colors.primary : colors.border,
-                  padding: 10,
-                  gap: 6,
+                  padding: 5,
                 }}
               >
-                <View
-                  style={{
-                    width: '72%',
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: preview.primary,
-                  }}
-                />
-                <View style={{ flexDirection: 'row', gap: 4 }}>
+                <BoardArtwork appearance={name} />
+                <Svg width="100%" height="100%" viewBox="0 0 98 70">
+                  {Array.from({ length: 35 }, (_, index) => {
+                    const x = index % 7;
+                    const y = Math.floor(index / 7);
+                    const isCorner =
+                      (x === 0 || x === 6) && (y === 0 || y === 4);
+                    const isLetterBonus =
+                      (x === 2 || x === 4) && (y === 1 || y === 3);
+
+                    return (
+                      <Rect
+                        key={index}
+                        x={x * 14}
+                        y={y * 14}
+                        width="14"
+                        height="14"
+                        fill={
+                          isCorner
+                            ? bonusColors['3W']
+                            : isLetterBonus
+                              ? bonusColors['2L']
+                              : preview.cellBackground
+                        }
+                        stroke={preview.gridLine}
+                        strokeWidth="0.6"
+                      />
+                    );
+                  })}
+                  {['W', 'O', 'R', 'D', 'S'].map((letter, index) => (
+                    <G key={letter}>
+                      <Rect
+                        x={15 + index * 14}
+                        y="30"
+                        width="12"
+                        height="12"
+                        rx="2"
+                        fill={preview.tileEdgeDark}
+                      />
+                      <Rect
+                        x={15 + index * 14}
+                        y="28"
+                        width="12"
+                        height="12"
+                        rx="2"
+                        fill={preview.tileClassicBackground}
+                        stroke={preview.tileEdgeLight}
+                        strokeWidth="0.6"
+                      />
+                      <SvgText
+                        x={21 + index * 14}
+                        y="37"
+                        textAnchor="middle"
+                        fontSize="9"
+                        fontWeight="700"
+                        fill="#2A211B"
+                      >
+                        {letter}
+                      </SvgText>
+                    </G>
+                  ))}
+                </Svg>
+                {selected && (
                   <View
                     style={{
-                      width: 16,
-                      height: 16,
-                      borderRadius: 3,
-                      backgroundColor: preview.tileClassicBackground,
-                      borderWidth: 1,
-                      borderColor: preview.tileEdgeDark,
+                      position: 'absolute',
+                      top: 3,
+                      right: 3,
+                      width: 18,
+                      height: 18,
+                      borderRadius: 9,
                       alignItems: 'center',
                       justifyContent: 'center',
+                      backgroundColor: colors.primary,
                     }}
                   >
                     <Text
                       style={{
-                        color: '#1A1A1A',
-                        fontSize: 10,
+                        color: colors.onPrimary,
+                        fontSize: 12,
                         fontWeight: '800',
                       }}
                     >
-                      A
+                      ✓
                     </Text>
                   </View>
-                  <View
-                    style={{
-                      width: 16,
-                      height: 16,
-                      borderRadius: 3,
-                      backgroundColor: bonusColors['3W'],
-                      borderWidth: 1,
-                      borderColor: preview.gridLine,
-                    }}
-                  />
-                  <View
-                    style={{
-                      width: 16,
-                      height: 16,
-                      borderRadius: 3,
-                      backgroundColor: bonusColors['3L'],
-                      borderWidth: 1,
-                      borderColor: preview.tileBorder,
-                    }}
-                  />
-                </View>
+                )}
               </View>
               <Text
                 style={{

@@ -29,9 +29,8 @@ function contrast(first: string, second: string): number {
   return (values[0]! + 0.05) / (values[1]! + 0.05);
 }
 
-it('offers exactly twelve named themes', () => {
-  expect(APPEARANCE_NAMES).toHaveLength(12);
-  expect(new Set(APPEARANCE_NAMES).size).toBe(12);
+it('offers all named themes without duplicates', () => {
+  expect(new Set(APPEARANCE_NAMES).size).toBe(APPEARANCE_NAMES.length);
   expect(Object.keys(palettes).sort()).toEqual([...APPEARANCE_NAMES].sort());
   expect(Object.keys(appearances).sort()).toEqual([...APPEARANCE_NAMES].sort());
 });

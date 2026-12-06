@@ -14,6 +14,7 @@ import Animated, {
   useDerivedValue,
   useAnimatedReaction,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { DraggableTile } from './DraggableTile';
 import { SelectableTile } from './SelectableTile';
@@ -107,6 +108,7 @@ function AnimatedTileSlot({
   // Animated X position (UI-thread controlled)
   // Initialize at actualRackIndex position - useAnimatedReaction will correct if permutation differs
   const animatedX = useSharedValue(actualRackIndex * (SLOT_WIDTH + GAP));
+  const hop = useSharedValue(1);
   const exitLiftY = useSharedValue(0); // For animating tiles down when exiting swap mode
   const prevIsSwapMode = useRef(isSwapMode);
   const prevWasLifted = useRef(false);
@@ -131,6 +133,8 @@ function AnimatedTileSlot({
       } else if (currentSlot !== previousSlot) {
         // Visual slot changed - animate to new position with fast spring
         animatedX.value = withSpring(targetX, SPRING_CONFIG_FAST);
+        hop.value = 0;
+        hop.value = withTiming(1, { duration: 320 });
       }
     },
     [actualRackIndex]
@@ -206,7 +210,13 @@ function AnimatedTileSlot({
 
   // Main animated style - uses animatedX which is controlled by useAnimatedReaction
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: animatedX.value }],
+    transform: [
+      { translateX: animatedX.value },
+      { translateY: -Math.sin(hop.value * Math.PI) * 12 },
+      {
+        rotate: `${Math.sin(hop.value * Math.PI) * (actualRackIndex % 2 ? 5 : -5)}deg`,
+      },
+    ],
     opacity: isBeingRecalledShared.value || isDraggingThisShared.value ? 0 : 1,
   }));
 
@@ -214,7 +224,10 @@ function AnimatedTileSlot({
   const animatedStyleWithLift = useAnimatedStyle(() => ({
     transform: [
       { translateX: animatedX.value },
-      { translateY: exitLiftY.value },
+      { translateY: exitLiftY.value - Math.sin(hop.value * Math.PI) * 12 },
+      {
+        rotate: `${Math.sin(hop.value * Math.PI) * (actualRackIndex % 2 ? 5 : -5)}deg`,
+      },
     ],
     opacity: isBeingRecalledShared.value || isDraggingThisShared.value ? 0 : 1,
   }));
@@ -262,6 +275,7 @@ function AnimatedTileSlot({
 interface TileRackProps {
   tiles: TileType[];
   disabled: boolean;
+  compact?: boolean;
   onTileDrop: (
     visualSlot: number,
     actualRackIndex: number,
@@ -269,11 +283,17 @@ interface TileRackProps {
   ) => boolean;
 }
 
-export function TileRack({ tiles, disabled, onTileDrop }: TileRackProps) {
+export function TileRack({
+  tiles,
+  disabled,
+  compact = false,
+  onTileDrop,
+}: TileRackProps) {
   const styles = useThemedStyles(createStyles);
-  const rackRef = useRef<View>(null);
+  const rackRef = useRef<React.ComponentRef<typeof View>>(null);
   const { setRackLayout, isDragging, updateRackTiles } = useDragDrop();
   const [rackLayout, setLocalRackLayout] = useState<RackLayout | null>(null);
+  const [rackScale, setRackScale] = useState(1);
   const measureTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Sync tiles to shared values for worklet-based hit testing
@@ -290,25 +310,31 @@ export function TileRack({ tiles, disabled, onTileDrop }: TileRackProps) {
 
   const measureRack = useCallback(() => {
     rackRef.current?.measureInWindow((x, y, width, height) => {
-      const startX = x + (width - TOTAL_SLOTS_WIDTH) / 2;
-      // Tiles are vertically centered within the rack container
-      // Calculate the Y offset to get the actual tile position
-      const tileY = y + (height - TILE_SIZE) / 2;
+      const scaledWidth = TOTAL_SLOTS_WIDTH * rackScale;
+      const tileSize = TILE_SIZE * rackScale;
       const layout: RackLayout = {
-        x: startX,
-        y: tileY,
-        width: TOTAL_SLOTS_WIDTH,
-        height: TILE_SIZE,
-        slotWidth: SLOT_WIDTH + GAP,
+        x: x + (width - scaledWidth) / 2,
+        y: y + (height - tileSize) / 2,
+        width: scaledWidth,
+        height: tileSize,
+        slotWidth: (SLOT_WIDTH + GAP) * rackScale,
         slotCount: SLOT_COUNT,
       };
       setRackLayout(layout);
       setLocalRackLayout(layout);
     });
-  }, [setRackLayout]);
+  }, [setRackLayout, rackScale]);
+
+  useLayoutEffect(() => measureRack(), [measureRack]);
 
   const handleLayout = useCallback(
-    (_event: LayoutChangeEvent) => {
+    (event: LayoutChangeEvent) => {
+      setRackScale(
+        Math.min(
+          1,
+          Math.max(0, event.nativeEvent.layout.width - 40) / TOTAL_SLOTS_WIDTH
+        )
+      );
       if (measureTimeoutRef.current !== null) {
         clearTimeout(measureTimeoutRef.current);
       }
@@ -347,28 +373,48 @@ export function TileRack({ tiles, disabled, onTileDrop }: TileRackProps) {
   );
 
   return (
-    <View ref={rackRef} style={styles.rack} onLayout={handleLayout}>
-      <View style={[styles.slotsContainer, { width: TOTAL_SLOTS_WIDTH }]}>
-        {/* Static background slots */}
-        {Array.from({ length: SLOT_COUNT }, (_, i) => (
-          <View
-            key={`bg-${i}`}
-            style={[styles.staticSlot, { left: i * (SLOT_WIDTH + GAP) }]}
-          >
-            <View style={styles.emptySlot} />
-          </View>
-        ))}
-        {/* Animated tiles on top */}
-        {tiles.map((tile, actualRackIndex) => (
-          <AnimatedTileSlot
-            key={actualRackIndex}
-            tile={tile}
-            actualRackIndex={actualRackIndex}
-            rackLayout={rackLayout}
-            disabled={disabled}
-            onDragEnd={handleTileDrop}
-          />
-        ))}
+    <View
+      ref={rackRef}
+      style={[styles.rack, compact && styles.compactRack]}
+      onLayout={handleLayout}
+    >
+      <View
+        style={{
+          height: TILE_SIZE * rackScale,
+        }}
+      >
+        <View
+          style={[
+            styles.slotsContainer,
+            {
+              width: TOTAL_SLOTS_WIDTH,
+              height: TILE_SIZE,
+              transform: [{ scale: rackScale }],
+              transformOrigin: 'top center',
+            },
+          ]}
+        >
+          {/* Static background slots */}
+          {Array.from({ length: SLOT_COUNT }, (_, i) => (
+            <View
+              key={`bg-${i}`}
+              style={[styles.staticSlot, { left: i * (SLOT_WIDTH + GAP) }]}
+            >
+              <View style={styles.emptySlot} />
+            </View>
+          ))}
+          {/* Animated tiles on top */}
+          {tiles.map((tile, actualRackIndex) => (
+            <AnimatedTileSlot
+              key={actualRackIndex}
+              tile={tile}
+              actualRackIndex={actualRackIndex}
+              rackLayout={rackLayout}
+              disabled={disabled}
+              onDragEnd={handleTileDrop}
+            />
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -389,6 +435,10 @@ const createStyles = (colors: ThemeColors) =>
       maxWidth: LAYOUT.gameControlsMaxWidth,
       width: '100%',
       alignSelf: 'center',
+    },
+    compactRack: {
+      paddingVertical: 8,
+      marginTop: 4,
     },
     slotsContainer: {
       height: SLOT_WIDTH,

@@ -132,6 +132,7 @@ describe('SettingsScreen', () => {
     expect(screen.queryByRole('radio')).toBeNull();
     await fireEvent.press(screen.getByText('Appearance'));
     expect(mockPush).toHaveBeenCalledWith(ROUTES.APPEARANCE);
+    expect(screen.queryByRole('button', { name: 'Haptic Lab' })).toBeNull();
   });
 
   it('lets guests open appearance settings', async () => {
@@ -142,6 +143,7 @@ describe('SettingsScreen', () => {
 
     await fireEvent.press(screen.getByText('Appearance'));
     expect(mockPush).toHaveBeenCalledWith(ROUTES.APPEARANCE);
+    expect(screen.queryByRole('button', { name: 'Haptic Lab' })).toBeNull();
   });
 
   it('save button is initially disabled when username is unchanged', async () => {

@@ -17,7 +17,10 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view
 import { Link, router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import Animated, {
+  FadeInDown,
+  useReducedMotion,
+} from 'react-native-reanimated';
 import { useLogin, useGuestLogin } from '../../src/api/queries/useAuth';
 import { getApiError } from '../../src/api/client';
 import { FormInput } from '../../src/components/form/FormInput';
@@ -43,6 +46,7 @@ function GlowingLogo() {
 
 export default function LoginScreen() {
   const blurTint = useThemeBlurTint();
+  const reducedMotion = useReducedMotion();
   const colors = useThemeColors();
   const styles = useThemedStyles(createStyles);
   const [email, setEmail] = useState('');
@@ -79,7 +83,7 @@ export default function LoginScreen() {
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
       />
-      <FloatingTiles />
+      {!reducedMotion && <FloatingTiles />}
       <SafeAreaView style={styles.safeArea}>
         <KeyboardAwareScrollView
           contentContainerStyle={styles.scrollContent}
@@ -88,21 +92,15 @@ export default function LoginScreen() {
           extraScrollHeight={20}
         >
           <View style={styles.content}>
-            <Animated.View
-              entering={FadeIn.duration(600)}
-              style={styles.logoContainer}
-            >
+            <View style={styles.logoContainer}>
               <GlowingLogo />
-            </Animated.View>
+            </View>
 
-            <Animated.View entering={FadeInDown.duration(400).delay(150)}>
+            <View>
               <Text style={styles.title}>WordStockt</Text>
-            </Animated.View>
+            </View>
 
-            <Animated.View
-              entering={FadeInDown.duration(400).delay(200)}
-              style={styles.formContainer}
-            >
+            <View style={styles.formContainer}>
               <View style={styles.inputWrapper}>
                 <FormInput
                   value={email}
@@ -176,12 +174,9 @@ export default function LoginScreen() {
                   </Pressable>
                 </Link>
               </View>
-            </Animated.View>
+            </View>
 
-            <Animated.View
-              entering={FadeInDown.duration(400).delay(350)}
-              style={styles.guestSection}
-            >
+            <View style={styles.guestSection}>
               <View style={styles.dividerContainer}>
                 <LinearGradient
                   colors={['transparent', colors.border]}
@@ -223,7 +218,7 @@ export default function LoginScreen() {
               <Text style={styles.guestHelperText}>
                 Try the game first - no account needed
               </Text>
-            </Animated.View>
+            </View>
           </View>
         </KeyboardAwareScrollView>
       </SafeAreaView>

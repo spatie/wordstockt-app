@@ -15,6 +15,7 @@ import {
   Pressable,
   Animated,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -60,7 +61,7 @@ import {
   type Celebration,
 } from '../../../../src/components/game/MoveCelebration';
 import { FeedbackModal } from '../../../../src/components/ui/FeedbackModal';
-import { WinCelebration } from '../../../../src/components/game/WinCelebration';
+import { GameResultModal } from '../../../../src/components/game/GameResultModal';
 import { AchievementModal } from '../../../../src/components/ui/AchievementModal';
 import { RematchModal } from '../../../../src/components/ui/RematchModal';
 import { Button } from '../../../../src/components/ui/Button';
@@ -72,6 +73,7 @@ import {
   getValidationBoardKey,
   getValidationDraftKey,
 } from '../../../../src/utils/validationKey';
+import { getGameLayout } from '../../../../src/utils/gameLayout';
 
 // Set to true to use mock data for UI testing
 const USE_MOCK_DATA = false;
@@ -80,6 +82,19 @@ const BUTTON_FADE_DURATION = 200;
 
 function GameScreenContent() {
   const styles = useThemedStyles(createStyles);
+  const compactControls = useWindowDimensions().height < 700;
+  const [availableSize, setAvailableSize] = useState({ width: 0, height: 0 });
+  const [scoreHeight, setScoreHeight] = useState(0);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  const [rackHeight, setRackHeight] = useState(72);
+  const expandedLayout = getGameLayout(
+    availableSize.width,
+    availableSize.height,
+    scoreHeight,
+    controlsHeight,
+    Platform.OS === 'ios' && Platform.isPad,
+    rackHeight
+  );
   const { id, invitation } = useLocalSearchParams<{
     id: string | string[];
     invitation?: string | string[];
@@ -142,6 +157,8 @@ function GameScreenContent() {
   const [dictionaryModalVisible, setDictionaryModalVisible] = useState(false);
   const [lastMoveWarningShown, setLastMoveWarningShown] = useState(false);
   const [gameEndModalDismissed, setGameEndModalDismissed] = useState(false);
+  const [gameEndModalClosing, setGameEndModalClosing] = useState(false);
+  const [achievementModalOpen, setAchievementModalOpen] = useState(false);
   const [rematchDismissed, setRematchDismissed] = useState(false);
   const [isSwapExiting, setIsSwapExiting] = useState(false);
 
@@ -169,13 +186,6 @@ function GameScreenContent() {
     () => queryClient.getQueryData(gameKeys.detail(gameUlid)) !== undefined
   );
 
-  // Animation values for UI entry
-  const uiEntryOpacity = useRef(
-    new Animated.Value(hasCachedGame ? 1 : 0)
-  ).current;
-  const uiEntryTranslate = useRef(
-    new Animated.Value(hasCachedGame ? 0 : 20)
-  ).current;
   const hasAnimatedEntry = useRef(hasCachedGame);
 
   const [celebration, setCelebration] = useState<Celebration | null>(null);
@@ -231,30 +241,13 @@ function GameScreenContent() {
     }
   }, [game]);
 
-  // When game loads, trigger spinner fade out (which will then trigger content fade in)
+  // When game loads, fade out the spinner over the ready content.
   useEffect(() => {
     if (game && !hasAnimatedEntry.current) {
       hasAnimatedEntry.current = true;
-      // Spinner will fade out, then onSpinnerFadeComplete triggers content fade in
       setIsTransitioning(false);
     }
   }, [game]);
-
-  // Called when spinner fade out completes - now fade in the content
-  const onSpinnerFadeComplete = useCallback(() => {
-    Animated.parallel([
-      Animated.timing(uiEntryOpacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(uiEntryTranslate, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [uiEntryOpacity, uiEntryTranslate]);
 
   // Get all game interaction handlers from the hook
   const {
@@ -580,18 +573,18 @@ function GameScreenContent() {
   // Only "just ended" once we've recorded that it was NOT finished on load.
   // While undetermined (null), this stays false so the modal never flashes.
   const gameJustEnded = isGameFinished && wasFinishedOnLoad === false;
-  const showGameEndModal = gameJustEnded && !gameEndModalDismissed;
-
-  // Calculate final scores for game end modal
-  // Unused?
-  // const myScore = currentPlayer?.score ?? 0;
-  // const opponentScore = opponent?.score ?? 0;
+  const showGameEndModal =
+    gameJustEnded &&
+    !gameEndModalDismissed &&
+    !gameEndModalClosing &&
+    !achievementModalOpen;
 
   // Show rematch modal after game end modal and achievements are dismissed
   const showRematchModal =
     gameJustEnded &&
     gameEndModalDismissed &&
     currentAchievement === null &&
+    !achievementModalOpen &&
     !rematchDismissed &&
     opponent !== undefined;
 
@@ -614,27 +607,50 @@ function GameScreenContent() {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={({ nativeEvent }) => setAvailableSize(nativeEvent.layout)}
+    >
       {/* Game content - only render when game data is loaded */}
       {gameData && (
         <>
           {/* Board area - wrapped so overlay can cover just this section */}
-          <View style={styles.boardSection}>
-            <Animated.View
-              style={{
-                opacity: uiEntryOpacity,
-                transform: [{ translateY: uiEntryTranslate }],
+          <View
+            style={[
+              styles.boardSection,
+              expandedLayout && StyleSheet.absoluteFill,
+            ]}
+          >
+            <View
+              onLayout={({ nativeEvent }) => {
+                setScoreHeight(nativeEvent.layout.height);
               }}
+              style={[
+                expandedLayout && {
+                  position: 'absolute',
+                  ...expandedLayout.score,
+                },
+              ]}
             >
               <ScoreBar
+                compact={compactControls}
+                narrow={!!expandedLayout?.rack}
                 game={gameData}
                 currentUserUlid={userUlid}
                 onInvite={() => setInviteModalVisible(true)}
                 onRevokeInvitation={handleRevokeInvitation}
                 tilesPlayed={pendingTiles.length}
               />
-            </Animated.View>
-            <View style={styles.boardWrapper}>
+            </View>
+            <View
+              style={[
+                styles.boardWrapper,
+                expandedLayout && {
+                  position: 'absolute',
+                  ...expandedLayout.board,
+                },
+              ]}
+            >
               <GameBoard
                 game={gameData}
                 onCellPress={handleCellPress}
@@ -646,115 +662,160 @@ function GameScreenContent() {
               />
             </View>
             {/* Dark overlay for swap mode - only covers board section */}
-            <SwapModeDarkOverlay
-              visible={isSwapMode}
-              isExiting={isSwapExiting}
-              swapCompleted={swapCompleted}
-              onExitComplete={onSwapExitComplete}
-              hasFreeSwap={hasFreeSwap}
-            />
-          </View>
-          {canJoin ? (
-            <View style={styles.joinContainer}>
-              <Text style={styles.joinText}>
-                {invitationUlid
-                  ? 'You have been invited to this game!'
-                  : 'Join this game to start playing!'}
-              </Text>
-              <View style={styles.joinButtons}>
-                {invitationUlid && (
-                  <Button
-                    label="Decline"
-                    onPress={confirmDecline}
-                    variant="outline"
-                    loading={isDeclining}
-                    disabled={isJoining}
-                    rounded
-                    style={styles.declineButton}
-                  />
-                )}
-                <Button
-                  label="Join Game"
-                  onPress={confirmJoin}
-                  loading={isJoining}
-                  disabled={isDeclining}
-                  rounded
-                  style={styles.joinButton}
-                />
-              </View>
+            <View
+              pointerEvents="box-none"
+              style={
+                expandedLayout
+                  ? { position: 'absolute', ...expandedLayout.board }
+                  : StyleSheet.absoluteFill
+              }
+            >
+              <SwapModeDarkOverlay
+                visible={isSwapMode}
+                isExiting={isSwapExiting}
+                swapCompleted={swapCompleted}
+                onExitComplete={onSwapExitComplete}
+                hasFreeSwap={hasFreeSwap}
+              />
             </View>
-          ) : (
-            <>
-              <Animated.View
-                style={{
-                  opacity: uiEntryOpacity,
-                  transform: [{ translateY: uiEntryTranslate }],
-                }}
-              >
-                <TileRack
-                  tiles={gameData.myRack}
-                  disabled={!isGameActive}
-                  onTileDrop={handleRackTileDrop}
-                />
-              </Animated.View>
-              {/* Button area with crossfade animation */}
-              <Animated.View
-                style={[
-                  styles.buttonArea,
-                  {
-                    opacity: uiEntryOpacity,
-                    transform: [{ translateY: uiEntryTranslate }],
-                  },
-                ]}
-              >
-                {/* Action buttons - always rendered, animated opacity */}
-                <Animated.View
-                  style={[
-                    styles.buttonContainer,
-                    { opacity: actionButtonsOpacity },
-                  ]}
-                  pointerEvents={isSwapMode ? 'none' : 'auto'}
-                >
-                  <ActionButtons
-                    onRecall={handleRecall}
-                    onMix={handleMix}
-                    onPass={confirmPass}
-                    onPlay={confirmPlay}
-                    onSwap={canSwap ? enterSwapMode : undefined}
-                    onResign={confirmResign}
-                    onDictionary={() => setDictionaryModalVisible(true)}
-                    canPlay={canPlay}
-                    isLoading={isSubmitting}
-                    disabled={!isGameActive}
-                    isMyTurn={isMyTurn}
-                    hasPendingTiles={pendingTiles.length > 0}
+          </View>
+          <View
+            onLayout={({ nativeEvent }) => {
+              if (!expandedLayout?.rack)
+                setControlsHeight(nativeEvent.layout.height);
+            }}
+            pointerEvents="box-none"
+            style={[
+              expandedLayout && {
+                position: 'absolute',
+                ...expandedLayout.controls,
+              },
+              expandedLayout?.rack &&
+                !canJoin && {
+                  left: 0,
+                  top: 0,
+                  width: '100%',
+                  height: '100%',
+                },
+            ]}
+          >
+            {canJoin ? (
+              <View style={styles.joinContainer}>
+                <Text style={styles.joinText}>
+                  {invitationUlid
+                    ? 'You have been invited to this game!'
+                    : 'Join this game to start playing!'}
+                </Text>
+                <View style={styles.joinButtons}>
+                  {invitationUlid && (
+                    <Button
+                      label="Decline"
+                      onPress={confirmDecline}
+                      variant="outline"
+                      loading={isDeclining}
+                      disabled={isJoining}
+                      rounded
+                      style={styles.declineButton}
+                    />
+                  )}
+                  <Button
+                    label="Join Game"
+                    onPress={confirmJoin}
+                    loading={isJoining}
+                    disabled={isDeclining}
+                    rounded
+                    style={styles.joinButton}
                   />
-                </Animated.View>
-                {/* Swap buttons - only rendered during swap mode, animated opacity */}
-                {(isSwapMode || isSwapExiting) && (
+                </View>
+              </View>
+            ) : (
+              <>
+                <View
+                  onLayout={({ nativeEvent }) => {
+                    if (expandedLayout?.rack)
+                      setRackHeight(nativeEvent.layout.height);
+                  }}
+                  style={[
+                    expandedLayout?.rack && {
+                      position: 'absolute',
+                      ...expandedLayout.rack,
+                    },
+                  ]}
+                >
+                  <TileRack
+                    tiles={gameData.myRack}
+                    disabled={!isGameActive}
+                    compact={compactControls || !!expandedLayout}
+                    onTileDrop={handleRackTileDrop}
+                  />
+                </View>
+                {/* Button area with crossfade animation */}
+                <View
+                  onLayout={({ nativeEvent }) => {
+                    if (expandedLayout?.rack)
+                      setControlsHeight(nativeEvent.layout.height);
+                  }}
+                  style={[
+                    styles.buttonArea,
+                    expandedLayout?.rack && {
+                      position: 'absolute',
+                      ...expandedLayout.controls,
+                    },
+                  ]}
+                >
+                  {/* Action buttons - always rendered, animated opacity */}
                   <Animated.View
                     style={[
                       styles.buttonContainer,
-                      styles.swapButtonContainer,
-                      { opacity: swapButtonsOpacity },
+                      { opacity: actionButtonsOpacity },
                     ]}
-                    pointerEvents={
-                      isSwapMode && !isSwapExiting ? 'auto' : 'none'
-                    }
+                    pointerEvents={isSwapMode ? 'none' : 'auto'}
                   >
-                    <SwapModeButtons
-                      selectedCount={selectedSwapIndices.length}
-                      swapCompleted={swapCompleted}
-                      onSwap={handleSwap}
-                      onCancel={startSwapExit}
-                      onDismiss={startSwapExit}
-                      isLoading={isSwapping}
+                    <ActionButtons
+                      narrow={!!expandedLayout?.rack}
+                      compact={compactControls || !!expandedLayout}
+                      onRecall={handleRecall}
+                      onMix={handleMix}
+                      onPass={confirmPass}
+                      onPlay={confirmPlay}
+                      onPlayImmediately={playAndCelebrate}
+                      draftKey={draftKey}
+                      onSwap={canSwap ? enterSwapMode : undefined}
+                      onResign={confirmResign}
+                      onDictionary={() => setDictionaryModalVisible(true)}
+                      canPlay={canPlay}
+                      isLoading={isSubmitting}
+                      disabled={!isGameActive}
+                      isMyTurn={isMyTurn}
+                      hasPendingTiles={pendingTiles.length > 0}
                     />
                   </Animated.View>
-                )}
-              </Animated.View>
-            </>
-          )}
+                  {/* Swap buttons - only rendered during swap mode, animated opacity */}
+                  {(isSwapMode || isSwapExiting) && (
+                    <Animated.View
+                      style={[
+                        styles.buttonContainer,
+                        styles.swapButtonContainer,
+                        { opacity: swapButtonsOpacity },
+                      ]}
+                      pointerEvents={
+                        isSwapMode && !isSwapExiting ? 'auto' : 'none'
+                      }
+                    >
+                      <SwapModeButtons
+                        selectedCount={selectedSwapIndices.length}
+                        swapCompleted={swapCompleted}
+                        onSwap={handleSwap}
+                        onCancel={startSwapExit}
+                        onDismiss={startSwapExit}
+                        isLoading={isSwapping}
+                      />
+                    </Animated.View>
+                  )}
+                </View>
+              </>
+            )}
+          </View>
           <FeedbackModal
             visible={errorMessage !== null}
             type="error"
@@ -768,17 +829,14 @@ function GameScreenContent() {
             message="This is your final move. The game will end after you play or pass."
             onDismiss={() => setLastMoveWarningShown(true)}
           />
-          <FeedbackModal
-            visible={showGameEndModal && !didWin}
-            type="lost"
-            title="You Lost"
-            message="Better luck next time!"
-            onDismiss={() => setGameEndModalDismissed(true)}
-          />
-          <WinCelebration
-            visible={showGameEndModal && didWin}
-            score={currentPlayer?.score ?? 0}
-            onDismiss={() => setGameEndModalDismissed(true)}
+          <GameResultModal
+            key={gameUlid}
+            visible={showGameEndModal}
+            outcome={!gameData.winnerUlid ? 'draw' : didWin ? 'won' : 'lost'}
+            players={gameData.players}
+            currentUserUlid={userUlid}
+            onDismiss={() => setGameEndModalClosing(true)}
+            onClosed={() => setGameEndModalDismissed(true)}
           />
           <InvitePlayerModal
             visible={inviteModalVisible}
@@ -806,11 +864,13 @@ function GameScreenContent() {
           <AchievementModal
             visible={
               currentAchievement !== null &&
-              !showGameEndModal &&
+              (!gameJustEnded || gameEndModalDismissed) &&
               !showLastMoveWarning
             }
             achievement={currentAchievement}
             onDismiss={dismissAchievement}
+            onShow={() => setAchievementModalOpen(true)}
+            onClosed={() => setAchievementModalOpen(false)}
           />
           <RematchModal
             visible={showRematchModal}
@@ -832,18 +892,17 @@ function GameScreenContent() {
       )}
       <MoveCelebration celebration={celebration} onDone={clearCelebration} />
       {/* Loading spinner overlay - fades out when content is ready */}
-      <LoadingView
-        visible={showSpinner}
-        onFadeOutComplete={onSpinnerFadeComplete}
-      />
+      <LoadingView visible={showSpinner} />
     </View>
   );
 }
 
 export default function GameScreen() {
+  const { id } = useLocalSearchParams<{ id: string | string[] }>();
+  const gameUlid = (Array.isArray(id) ? id[0] : id) ?? '';
   return (
     <DragDropProvider>
-      <GameScreenContent />
+      <GameScreenContent key={gameUlid} />
     </DragDropProvider>
   );
 }

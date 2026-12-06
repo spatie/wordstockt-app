@@ -1,6 +1,7 @@
 import React from 'react';
 import { Stack } from 'expo-router';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform } from 'react-native';
+import { useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useThemeColors } from '../../src/hooks/useThemeColors';
 import { useInvitationStore } from '../../src/stores/invitationStore';
 import { HeaderLogo } from '../../src/components/ui/HeaderLogo';
@@ -11,11 +12,12 @@ import { ScreenBackground } from '../../src/components/ui/ScreenBackground';
 // Screens opened from a deep link or notification always get the games list
 // underneath, so back and swipe-back keep working.
 export const unstable_settings = {
-  initialRouteName: 'index',
+  anchor: 'index',
 };
 
 export default function MainLayout() {
   const colors = useThemeColors();
+  const verticalBarEdge = useVerticalBarEdgeIOS();
 
   const pendingInvitation = useInvitationStore((s) => s.pendingInvitation);
   const clearPendingInvitation = useInvitationStore(
@@ -30,7 +32,10 @@ export default function MainLayout() {
       />
       <Stack
         screenLayout={({ children }) => (
-          <ScreenBackground>{children}</ScreenBackground>
+          <ScreenBackground>
+            {Platform.OS === 'ios' && <HeaderMenu />}
+            {children}
+          </ScreenBackground>
         )}
         // Screens show their title in the bar; the games list and the game
         // board show the logo instead
@@ -38,7 +43,7 @@ export default function MainLayout() {
           headerTransparent: true,
           headerTintColor: colors.textPrimary,
           headerTitleStyle: { color: colors.textPrimary },
-          headerRight: () => <HeaderMenu />,
+          headerRight: Platform.OS === 'ios' ? undefined : () => <HeaderMenu />,
           headerBackButtonDisplayMode: 'minimal',
           headerShadowVisible: false,
           contentStyle: {
@@ -52,13 +57,16 @@ export default function MainLayout() {
           name="index"
           options={{
             title: 'Games',
-            headerTitle: () => <HeaderLogo />,
+            headerTitle: verticalBarEdge ? undefined : () => <HeaderLogo />,
             headerBackVisible: false,
           }}
         />
         <Stack.Screen
           name="game/[id]/index"
-          options={{ title: 'Game', headerTitle: () => <HeaderLogo /> }}
+          options={{
+            title: verticalBarEdge ? '' : 'Game',
+            headerTitle: verticalBarEdge ? undefined : () => <HeaderLogo />,
+          }}
         />
         <Stack.Screen
           name="game/[id]/history"

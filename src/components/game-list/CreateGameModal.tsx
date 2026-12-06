@@ -69,11 +69,7 @@ function BoardOption({
   }));
 
   return (
-    <Pressable
-      style={styles.boardOption}
-      onPress={onPress}
-      android_ripple={null}
-    >
+    <Pressable style={styles.boardOption} onPress={onPress}>
       <Animated.View
         style={[styles.boardOptionSelectedOverlay, selectedOverlayStyle]}
         pointerEvents="none"

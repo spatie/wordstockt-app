@@ -9,6 +9,7 @@ export const APPEARANCE_NAMES = [
   'paper',
   'sky',
   'sage',
+  'basketball',
   'library',
   'arcade',
   'terracotta',

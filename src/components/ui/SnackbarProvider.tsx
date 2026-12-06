@@ -141,6 +141,8 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
             styles.container,
             {
               top: insets.top + SPACING.md,
+              left: insets.left,
+              right: insets.right,
               transform: [{ translateY }],
               opacity,
             },

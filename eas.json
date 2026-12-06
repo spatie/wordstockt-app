@@ -12,6 +12,7 @@
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "ios": {
+        "image": "sdk-58",
         "resourceClass": "m-medium"
       }
     },
@@ -22,6 +23,7 @@
         "SENTRY_ALLOW_FAILURE": "true"
       },
       "ios": {
+        "image": "sdk-58",
         "resourceClass": "m-medium"
       }
     }

@@ -1,6 +1,6 @@
 import type { ThemeColors } from '../../config/theme';
 import { useThemeColors, useThemedStyles } from '../../hooks/useThemeColors';
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { BaseModal } from './BaseModal';
 import { Button } from './Button';
@@ -12,21 +12,33 @@ interface AchievementModalProps {
   visible: boolean;
   achievement: Achievement | null;
   onDismiss: () => void;
+  onShow?: () => void;
+  onClosed?: () => void;
 }
 
 export function AchievementModal({
   visible,
   achievement,
   onDismiss,
+  onShow,
+  onClosed,
 }: AchievementModalProps) {
   const colors = useThemeColors();
   const styles = useThemedStyles(createStyles);
-  if (!achievement) return null;
+  // Keep the closing card mounted until its native dismissal completes.
+  const [lastAchievement, setLastAchievement] = useState(achievement);
+  if (achievement && achievement !== lastAchievement) {
+    setLastAchievement(achievement);
+  }
+  const displayedAchievement = achievement ?? lastAchievement;
+  if (!displayedAchievement) return null;
 
   return (
     <BaseModal
       visible={visible}
       onClose={onDismiss}
+      onShow={onShow}
+      onClosed={onClosed}
       overlayOpacity={0.7}
       backdropBlur
       contentStyle={styles.modal}
@@ -37,14 +49,16 @@ export function AchievementModal({
         </FadeSlideIn>
         <FadeSlideIn delay={80} visible={visible}>
           <View style={styles.iconContainer}>
-            <Text style={styles.iconText}>{achievement.icon}</Text>
+            <Text style={styles.iconText}>{displayedAchievement.icon}</Text>
           </View>
         </FadeSlideIn>
         <FadeSlideIn delay={160} visible={visible}>
-          <Text style={styles.title}>{achievement.name}</Text>
+          <Text style={styles.title}>{displayedAchievement.name}</Text>
         </FadeSlideIn>
         <FadeSlideIn delay={240} visible={visible}>
-          <Text style={styles.description}>{achievement.description}</Text>
+          <Text style={styles.description}>
+            {displayedAchievement.description}
+          </Text>
         </FadeSlideIn>
         <FadeSlideIn delay={320} visible={visible} fullWidth>
           <Button

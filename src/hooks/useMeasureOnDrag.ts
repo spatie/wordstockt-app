@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect } from 'react';
+import { useRef, useCallback, useEffect, type ComponentRef } from 'react';
 import type { View, LayoutChangeEvent } from 'react-native';
 import { useDragDrop } from '../context/DragDropContext';
 
@@ -13,7 +13,7 @@ export function useMeasureOnDrag<T>({
   onMeasure,
   onLayout,
 }: UseMeasureOnDragOptions<T>) {
-  const ref = useRef<View>(null);
+  const ref = useRef<ComponentRef<typeof View>>(null);
   const measureTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { isDragging } = useDragDrop();
 

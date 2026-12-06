@@ -1,4 +1,9 @@
-import { getBoardCellFromPosition, type BoardLayout } from '../dragMath';
+import {
+  getBoardCellFromPosition,
+  getRackSlotCenter,
+  getRackSlotFromPosition,
+  type BoardLayout,
+} from '../dragMath';
 
 const layout: BoardLayout = {
   x: 100,
@@ -31,4 +36,19 @@ describe('getBoardCellFromPosition', () => {
   ])('rejects (%i, %i) beyond the edge tolerance', (x, y) => {
     expect(getBoardCellFromPosition(x, y, layout)).toBeNull();
   });
+});
+
+it('keeps resized rack centers and slot hit testing aligned', () => {
+  const rack = {
+    x: 84,
+    y: 530,
+    width: 291,
+    height: 39,
+    slotWidth: 42,
+    slotCount: 7,
+  };
+  expect(getRackSlotCenter(5, rack)).toEqual({ x: 313.5, y: 549.5 });
+  expect(getRackSlotFromPosition(335.9, 549.5, rack)).toBe(5);
+  expect(getRackSlotFromPosition(336, 549.5, rack)).toBe(6);
+  expect(getRackSlotCenter(6, rack)).toEqual({ x: 355.5, y: 549.5 });
 });

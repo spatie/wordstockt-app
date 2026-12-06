@@ -1,4 +1,4 @@
-import { TILE_SIZE, BOARD_SIZE, GAP } from '../config/constants';
+import { TILE_SIZE, BOARD_SIZE } from '../config/constants';
 
 export interface BoardLayout {
   x: number;
@@ -40,13 +40,11 @@ export function getRackSlotCenter(
   slotIndex: number,
   layout: RackLayout
 ): { x: number; y: number } {
-  // Slot width includes gap. Tile width within slot is (slotWidth - GAP).
-  // Tile center within slot = slotWidth/2 - GAP/2 = (slotWidth - GAP) / 2
-  const slotStartX = layout.x + slotIndex * layout.slotWidth;
-  const tileCenterInSlot = (layout.slotWidth - GAP) / 2;
+  'worklet';
+  const halfTile = Math.min(layout.width, layout.height) / 2;
   return {
-    x: slotStartX + tileCenterInSlot,
-    y: layout.y + layout.height / 2,
+    x: layout.x + halfTile + slotIndex * layout.slotWidth,
+    y: layout.y + halfTile,
   };
 }
 
@@ -125,6 +123,7 @@ export function getRackSlotFromPosition(
   pageY: number,
   layout: RackLayout
 ): number | null {
+  'worklet';
   const relX = pageX - layout.x;
   const relY = pageY - layout.y;
 

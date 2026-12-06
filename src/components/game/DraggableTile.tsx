@@ -9,7 +9,8 @@ import Animated, {
 import { Tile } from './Tile';
 import { useDragDrop } from '../../context/DragDropContext';
 import { usePointerDrag } from '../../hooks/usePointerDrag';
-import { TILE_SIZE, GAP } from '../../config/constants';
+import { TILE_SIZE } from '../../config/constants';
+import { getRackSlotCenter } from '../../utils/dragMath';
 import type { Tile as TileType } from '../../types';
 import type { DropTarget, RackLayout } from '../../context/DragDropContext';
 
@@ -109,13 +110,17 @@ export function DraggableTile({
     // Calculate hit area from rack layout and visual slot
     // rackLayout.x is the start of the rack slots area
     // Each slot is TILE_SIZE wide with GAP between them
-    const slotWidth = TILE_SIZE + GAP;
-    const x = rackLayout.x + visualSlotRef.current * slotWidth;
-    const y = rackLayout.y;
+    const center = getRackSlotCenter(visualSlotRef.current, rackLayout);
+    const tileSize = Math.min(rackLayout.width, rackLayout.height);
 
     registerDraggable(
       registrationId,
-      { x, y, width: TILE_SIZE, height: TILE_SIZE },
+      {
+        x: center.x - tileSize / 2,
+        y: center.y - tileSize / 2,
+        width: tileSize,
+        height: tileSize,
+      },
       tile,
       { type: 'rack', rackIndex },
       handleNativeDragEnd
@@ -142,11 +147,8 @@ export function DraggableTile({
       // startDragJS centers the floating tile on the passed point (using TILE_OFFSET)
       // So we pass the tile's center, not its corner
       if (rackLayout) {
-        const slotWidth = TILE_SIZE + GAP;
-        const tileCenterX =
-          rackLayout.x + visualSlotRef.current * slotWidth + TILE_SIZE / 2;
-        const tileCenterY = rackLayout.y + TILE_SIZE / 2;
-        startDragFromRack(tile, rackIndex, tileCenterX, tileCenterY);
+        const center = getRackSlotCenter(visualSlotRef.current, rackLayout);
+        startDragFromRack(tile, rackIndex, center.x, center.y);
       } else {
         // Fallback to pointer position if rackLayout not available
         startDragFromRack(tile, rackIndex, _pageX, _pageY);
@@ -188,7 +190,6 @@ export function DraggableTile({
         onPointerDown={handlePointerDown}
         style={[
           styles.container,
-          // @ts-expect-error cursor is web-only CSS property
           !disabled && { cursor: 'grab' },
           immediateHideStyle,
         ]}

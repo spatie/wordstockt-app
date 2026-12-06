@@ -1,7 +1,7 @@
 import { isLightAppearance, type ThemeColors } from '../../config/theme';
 import { useAppearance, useThemedStyles } from '../../hooks/useThemeColors';
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet, useWindowDimensions } from 'react-native';
 import { shuffle as shuffleArray } from 'lodash-es';
 import Animated, {
   useSharedValue,
@@ -15,8 +15,6 @@ import Animated, {
   interpolate,
 } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Stop, Ellipse } from 'react-native-svg';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface StaticOrbProps {
   size: number;
@@ -247,6 +245,7 @@ export function GlowingBackground({ paused = false }: { paused?: boolean }) {
   const appearance = useAppearance();
   const styles = useThemedStyles(createStyles);
   const randomValues = getSessionRandomValues();
+  const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions();
 
   const orbSize1 = Math.min(SCREEN_WIDTH * 1.6, 620);
   const orbSize2 = Math.min(SCREEN_WIDTH * 1.2, 460);

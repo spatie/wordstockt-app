@@ -16,6 +16,11 @@ jest.mock('react-native-worklets', () =>
   require('react-native-worklets/src/mock')
 );
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default
+);
+
 // Mock @expo/vector-icons (depends on expo-font/expo-asset which aren't available in tests)
 jest.mock('@expo/vector-icons', () => {
   const React = require('react');
