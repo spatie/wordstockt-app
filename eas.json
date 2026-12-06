@@ -8,9 +8,6 @@
       "environment": "development",
       "distribution": "internal",
       "channel": "development",
-      "env": {
-        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
-      },
       "ios": {
         "image": "sdk-58",
         "resourceClass": "m-medium"
@@ -19,9 +16,6 @@
     "production": {
       "environment": "production",
       "channel": "production",
-      "env": {
-        "SENTRY_ALLOW_FAILURE": "true"
-      },
       "ios": {
         "image": "sdk-58",
         "resourceClass": "m-medium"

@@ -32,6 +32,7 @@ yarn-error.*
 
 # local env files
 .env*.local
+flare.json
 
 # Google Play service account
 google-service-account.json

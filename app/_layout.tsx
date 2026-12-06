@@ -29,10 +29,11 @@ import {
 } from '../src/hooks';
 import { useCurrentUser } from '../src/api/queries/useAuth';
 import { isGracePeriodExpired } from '../src/utils/emailVerification';
-import { initSentry } from '../src/config/sentry';
+import { FlareErrorBoundary } from '@flareapp/react-native';
+import { initFlare } from '../src/config/flare';
 import { useScreenOrientation } from '../src/hooks/useScreenOrientation';
 
-initSentry();
+initFlare();
 
 // Keep the native splash up until the app is ready, then fade it out to
 // reveal the first screen that's already rendered underneath.
@@ -106,6 +107,14 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  return (
+    <FlareErrorBoundary>
+      <RootLayoutContent />
+    </FlareErrorBoundary>
+  );
+}
+
+function RootLayoutContent() {
   const appearance = useAppearance();
   const followSystem = useAppearanceStore((s) => s.followSystem);
   const isAppearanceHydrated = useAppearanceStore((s) => s.isHydrated);

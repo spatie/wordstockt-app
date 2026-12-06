@@ -74,14 +74,6 @@
           "color": "#4A90D9"
         }
       ],
-      [
-        "@sentry/react-native",
-        {
-          "organization": "spatie2",
-          "project": "wordstockt-app",
-          "uploadSourceMaps": false
-        }
-      ],
       "expo-image",
       [
         "expo-image-picker",

@@ -12,6 +12,7 @@ expo-env.d.ts
 /android/
 /build/
 .env*
+flare.json
 .DS_Store
 .kotlin/
 .metro-health-check*

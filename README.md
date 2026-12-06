@@ -107,6 +107,46 @@ npm run format:check     # Check formatting
 
 For JavaScript-only fixes to an existing runtime version, use `npm run update:prod -- --message "Describe the fix"` after testing the same update on a development build.
 
+### Mobile error reporting (Flare)
+
+Use a separate **WordStockt Mobile** Flare project and its **public ingestion key**.
+Do not reuse the WordStockt backend project or bundle a management API token.
+Set `FLARE_API_KEY` in `.env.local` locally and in the appropriate EAS environment
+before building. Expo copies it to `extra.flareApiKey`; it is public in the app.
+Reporting is disabled in development and when the key is missing. No key is
+included in this repository.
+
+The official React Native SDK captures uncaught JavaScript errors and unhandled
+promise rejections. The root `FlareErrorBoundary` captures React render errors.
+Native crashes and tracing are not supported by this SDK. Delivery is best-effort,
+so a report can also fail when the affected connection cannot reach Flare.
+
+The query cache reports final games-list and match-detail failures once per fetch,
+after retries, including background refetches and prefetches. Multiple observers
+do not duplicate reports; a later Retry starts a new fetch and can report again.
+Reports distinguish transport/no-response, HTTP status, schema validation, and
+other failures. They include app version/build, attempt count, and schema field
+paths, but not request URLs/IDs, headers, tokens, response bodies, or rack contents.
+Free-form error messages, glows, log capture, and arbitrary context are excluded;
+JavaScript locations and React component stacks remain for diagnosis.
+
+Set a unique `FLARE_SOURCEMAP_VERSION` for **every** native build or OTA bundle,
+including dirty-tree rebuilds. Do not rely on the package version or a repeated
+Git SHA. Use the same value throughout bundling and upload. The Babel plugin
+embeds it, and the Expo config plugin adds native release upload hooks for the
+composed Hermes maps. Supply this variable to the actual EAS build environment
+(not just the shell launching a remote build). Check the native build log for
+successful map upload; missing configuration/upload failures do not fail builds.
+
+OTA updates have no native upload phase. For a future OTA release, export with
+`--source-maps` and the same version/environment as the update, then upload each
+platform's generated `.hbc.map` with `flare-rn-sourcemaps upload --sourcemap <map>`.
+Use `--bundle-filename main.jsbundle` for iOS and `index.android.bundle` for Android;
+the CLI reads `FLARE_API_KEY` and `FLARE_SOURCEMAP_VERSION` from the environment.
+Upload before delivery and verify a controlled release error resolves to original
+source in the mobile project. An export alone does not verify delivery or server
+symbolication. See the [official sourcemap instructions](https://flareapp.io/docs/react-native/errors/sourcemaps).
+
 ## Contributing
 
 Contributions are welcome! Please feel free to submit a Pull Request.
