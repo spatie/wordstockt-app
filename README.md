@@ -130,13 +130,18 @@ paths, but not request URLs/IDs, headers, tokens, response bodies, or rack conte
 Free-form error messages, glows, log capture, and arbitrary context are excluded;
 JavaScript locations and React component stacks remain for diagnosis.
 
-Set a unique `FLARE_SOURCEMAP_VERSION` for **every** native build or OTA bundle,
-including dirty-tree rebuilds. Do not rely on the package version or a repeated
-Git SHA. Use the same value throughout bundling and upload. The Babel plugin
-embeds it, and the Expo config plugin adds native release upload hooks for the
-composed Hermes maps. Supply this variable to the actual EAS build environment
-(not just the shell launching a remote build). Check the native build log for
-successful map upload; missing configuration/upload failures do not fail builds.
+The `eas-build-post-install` hook sets `FLARE_SOURCEMAP_VERSION` to
+`eas-${EAS_BUILD_ID}` for each EAS native build. EAS makes it available to later
+bundling and upload phases through `set-env`. Do not store a permanent
+`FLARE_SOURCEMAP_VERSION` in an EAS environment: the next build needs a new value,
+even when rebuilding the same commit or app version.
+
+For a local Xcode build or OTA bundle, export a fresh version once, such as
+`export FLARE_SOURCEMAP_VERSION="local-$(uuidgen)"`, and keep it unchanged throughout
+bundling and upload. The Babel plugin embeds it, and the Expo config plugin adds
+native release upload hooks for the composed Hermes maps. Check the native build
+log for successful map upload; missing configuration/upload failures do not fail
+builds.
 
 OTA updates have no native upload phase. For a future OTA release, export with
 `--source-maps` and the same version/environment as the update, then upload each

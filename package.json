@@ -19,6 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "expo lint",
+    "eas-build-post-install": "set-env FLARE_SOURCEMAP_VERSION \"eas-${EAS_BUILD_ID:?Missing EAS_BUILD_ID}\"",
     "postinstall": "patch-package"
   },
   "dependencies": {
